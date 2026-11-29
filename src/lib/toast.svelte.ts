@@ -1,5 +1,7 @@
 /** Avisos breves en la esquina inferior: confirmaciones y errores de acciones. */
 
+import { sound } from "./sound";
+
 export type ToastKind = "success" | "error" | "info";
 export interface Toast {
   id: number;
@@ -14,6 +16,7 @@ class ToastState {
   private next = 1;
 
   push(kind: ToastKind, text: string, ms = kind === "error" ? 6500 : 3500) {
+    sound.notify(kind); // solo suena si están activos los sonidos de Navidad
     const id = this.next++;
     this.list = [...this.list.slice(-(MAX_TOASTS - 1)), { id, kind, text }];
     setTimeout(() => this.dismiss(id), ms);

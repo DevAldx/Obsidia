@@ -2,6 +2,8 @@
 
 export type Theme = "dark" | "black" | "purple";
 export type BackgroundFit = "cover" | "contain" | "tile";
+/** Navidad: `auto` = del 1 de diciembre al 6 de enero. */
+export type HolidayMode = "auto" | "on" | "off";
 export type Loader = "vanilla" | "fabric";
 
 export interface Memory {
@@ -31,6 +33,13 @@ export interface Settings {
     background_dim: number;
     /** Opacidad de la imagen de la instancia en Inicio (10-100 %). */
     instance_image_opacity: number;
+    holiday_mode: HolidayMode;
+    /** Música de Navidad encendida (el botón de la barra la silencia). */
+    holiday_music: boolean;
+    /** Volumen de la música (0-100 %). */
+    holiday_volume: number;
+    /** Sonidos de la interfaz durante la Navidad. */
+    holiday_sounds: boolean;
   };
   account: { microsoft_client_id: string | null };
   updates: { manifest_url: string | null };

@@ -1,6 +1,7 @@
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { api } from "./api";
 import { accentColors } from "./color";
+import { holidayActive } from "./holiday";
 import type {
   Account, AppInfo, AuthStateEvent, GameState, GameStateEvent, ImportStateEvent, Instance,
   InstanceList, InstanceManifest, JavaRuntime, LogEvent, ProgressEvent, Settings,
@@ -263,6 +264,21 @@ class AppState {
     this.settings = await api.saveSettings(next);
   }
 
+  /** Botón de la barra superior: enciende o silencia la música de Navidad y lo
+   *  recuerda. Cambia al instante y, si no se puede guardar, vuelve atrás. */
+  async setHolidayMusic(on: boolean) {
+    if (!this.settings) return;
+    const before = this.settings.ui.holiday_music;
+    this.settings.ui.holiday_music = on;
+    try {
+      const next = $state.snapshot(this.settings) as Settings;
+      this.settings = await api.saveSettings(next);
+    } catch (e) {
+      if (this.settings) this.settings.ui.holiday_music = before;
+      throw e;
+    }
+  }
+
   async select(id: string | null) {
     try {
       this.settings = await api.selectInstance(id);
@@ -375,8 +391,11 @@ export function applyUi(ui: Settings["ui"]) {
   root.dataset.theme = ui.theme;
   root.dataset.animations = String(ui.animations);
   root.dataset.transparency = String(ui.transparency);
+  // En Navidad mandan los colores navideños de app.css, no el acento propio.
+  const holiday = holidayActive(ui);
+  root.dataset.holiday = String(holiday);
 
-  const accent = accentColors(ui.accent);
+  const accent = holiday ? null : accentColors(ui.accent);
   if (accent) {
     root.style.setProperty("--accent", accent.accent);
     root.style.setProperty("--accent-hover", accent.hover);

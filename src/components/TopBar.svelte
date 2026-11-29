@@ -1,7 +1,10 @@
 <script lang="ts">
   import { getCurrentWindow, type Window } from "@tauri-apps/api/window";
   import { app } from "../lib/app.svelte";
+  import { holidayActive } from "../lib/holiday";
   import { nav, type Page } from "../lib/nav.svelte";
+  import { sound } from "../lib/sound";
+  import { toasts } from "../lib/toast.svelte";
   import Icon, { type IconName } from "./Icon.svelte";
   import Logo from "./Logo.svelte";
   import AccountMenu from "./AccountMenu.svelte";
@@ -32,12 +35,37 @@
     const pct = p && p.total > 0 ? Math.min(100, Math.round((p.done / p.total) * 100)) : null;
     return { id, state, name: inst?.name ?? id, phase: p?.phase ?? "Preparando", pct };
   });
+
+  // Navidad: gorro en el logo y botón para silenciar la música.
+  const holiday = $derived(holidayActive(app.settings?.ui));
+  const musicOn = $derived(!!app.settings?.ui.holiday_music);
+  async function toggleMusic() {
+    const on = !musicOn;
+    sound.toggle(on);
+    try {
+      await app.setHolidayMusic(on);
+    } catch (e) {
+      toasts.error(e, "No se pudo guardar");
+    }
+  }
 </script>
 
 <header class="topbar" data-tauri-drag-region>
   <button class="brand" onclick={() => nav.go("home")} title="Obsidia">
-    <Logo size={26} custom={app.launcherIcon} />
+    <span class="logo-wrap">
+      <Logo size={26} custom={app.launcherIcon} />
+      {#if holiday}
+        <!-- Gorro de Papá Noel -->
+        <svg class="santa-hat" viewBox="0 0 32 26" aria-hidden="true">
+          <path d="M4 20 C6 9 13 3 21 4 C25 4.5 28 8 27 13 L24 11 C23 15 22 18 22 20 Z" fill="#e0384a" />
+          <path d="M9 9 C13 5 18 4 22 5" fill="none" stroke="#ff7a86" stroke-width="1.5" stroke-linecap="round" opacity=".7" />
+          <rect x="2" y="18.5" width="23" height="6" rx="3" fill="#f4f1ea" />
+          <circle cx="27" cy="13.5" r="3.4" fill="#f4f1ea" />
+        </svg>
+      {/if}
+    </span>
     <span class="wordmark">OBSIDIA</span>
+    {#if holiday}<span class="flake"><Icon name="snowflake" size={13} /></span>{/if}
   </button>
 
   <nav aria-label="Secciones">
@@ -62,6 +90,21 @@
         {/if}
       </span>
       <Icon name="terminal" size={14} />
+    </button>
+  {/if}
+
+  {#if holiday}
+    <button
+      class="music-btn"
+      class:muted={!musicOn}
+      onclick={toggleMusic}
+      data-no-click-sound
+      title={musicOn ? "Silenciar la música de Navidad" : "Poner la música de Navidad"}
+      aria-label={musicOn ? "Silenciar la música de Navidad" : "Poner la música de Navidad"}
+      aria-pressed={musicOn}
+    >
+      <Icon name={musicOn ? "music" : "musicOff"} size={16} />
+      {#if musicOn}<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>{/if}
     </button>
   {/if}
 
@@ -110,6 +153,77 @@
     border: none;
     cursor: pointer;
     color: var(--text);
+  }
+  .logo-wrap {
+    position: relative;
+    display: block;
+  }
+  .santa-hat {
+    position: absolute;
+    top: -9px;
+    left: -6px;
+    width: 26px;
+    height: 21px;
+    transform: rotate(-14deg);
+    filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.5));
+    pointer-events: none;
+    animation: hat-sway 4s ease-in-out infinite;
+    transform-origin: 30% 90%;
+  }
+  @keyframes hat-sway {
+    0%, 100% { transform: rotate(-14deg); }
+    50% { transform: rotate(-8deg); }
+  }
+  .flake {
+    display: grid;
+    margin-left: -4px;
+    color: #cfe8ff;
+    animation: flake-spin 9s linear infinite;
+  }
+  @keyframes flake-spin {
+    to { transform: rotate(360deg); }
+  }
+  .music-btn {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    margin-right: 6px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: rgb(255 255 255 / 0.03);
+    color: var(--accent-hover);
+    cursor: pointer;
+    transition: background var(--ease), border-color var(--ease), color var(--ease);
+  }
+  .music-btn:hover {
+    border-color: var(--border-strong);
+    background: rgb(255 255 255 / 0.08);
+  }
+  .music-btn.muted {
+    color: var(--muted);
+  }
+  .eq {
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+    display: flex;
+    align-items: flex-end;
+    gap: 1px;
+    height: 7px;
+  }
+  .eq i {
+    width: 2px;
+    background: var(--holiday-gold, #f4c55c);
+    border-radius: 1px;
+    animation: eq 0.9s ease-in-out infinite;
+  }
+  .eq i:nth-child(2) { animation-delay: -0.3s; }
+  .eq i:nth-child(3) { animation-delay: -0.6s; }
+  @keyframes eq {
+    0%, 100% { height: 2px; }
+    50% { height: 7px; }
   }
   .wordmark {
     font-family: var(--font-display);

@@ -13,6 +13,7 @@
   import SignInDialog from "./components/SignInDialog.svelte";
   import LocalSignInDialog from "./components/LocalSignInDialog.svelte";
   import UpdateDialog from "./components/UpdateDialog.svelte";
+  import Holiday from "./components/Holiday.svelte";
 
   onMount(() => app.init());
   $effect(() => {
@@ -77,6 +78,7 @@
 <LocalSignInDialog />
 <UpdateDialog />
 <Toasts />
+<Holiday />
 
 <style>
   .launcher-bg {

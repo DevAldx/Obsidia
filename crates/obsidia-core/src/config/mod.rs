@@ -36,6 +36,24 @@ impl Default for BackgroundFit {
     }
 }
 
+/// Cuándo se ve la decoración de Navidad (nieve, luces, música, sonidos).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum HolidayMode {
+    /// Del 1 de diciembre al 6 de enero (lo decide la interfaz con la fecha local).
+    Auto,
+    /// Siempre.
+    On,
+    /// Nunca.
+    Off,
+}
+
+impl Default for HolidayMode {
+    fn default() -> Self {
+        Self::Auto
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct UiSettings {
@@ -51,6 +69,14 @@ pub struct UiSettings {
     pub background_dim: u8,
     /// Opacidad de la imagen de la instancia en la pantalla de inicio, en porcentaje (10-100).
     pub instance_image_opacity: u8,
+    /// Decoración de Navidad: automática por fechas, siempre o nunca.
+    pub holiday_mode: HolidayMode,
+    /// Música de Navidad (el botón de la barra superior la silencia).
+    pub holiday_music: bool,
+    /// Volumen de la música de Navidad, en porcentaje (0-100).
+    pub holiday_volume: u8,
+    /// Sonidos de la interfaz durante la Navidad (clics, «Jugar», avisos).
+    pub holiday_sounds: bool,
 }
 
 impl Default for UiSettings {
@@ -64,6 +90,10 @@ impl Default for UiSettings {
             background_blur: 0,
             background_dim: 40,
             instance_image_opacity: 100,
+            holiday_mode: HolidayMode::Auto,
+            holiday_music: true,
+            holiday_volume: 25,
+            holiday_sounds: true,
         }
     }
 }
@@ -90,6 +120,9 @@ impl UiSettings {
             return Err(CoreError::invalid(
                 "la opacidad de la imagen de las instancias debe estar entre 10 y 100",
             ));
+        }
+        if self.holiday_volume > 100 {
+            return Err(CoreError::invalid("el volumen de la música debe estar entre 0 y 100"));
         }
         Ok(())
     }
@@ -304,6 +337,10 @@ mod tests {
         s.ui.background_blur = 12;
         s.ui.background_dim = 60;
         s.ui.instance_image_opacity = 55;
+        s.ui.holiday_mode = HolidayMode::On;
+        s.ui.holiday_music = false;
+        s.ui.holiday_volume = 70;
+        s.ui.holiday_sounds = false;
         s.minecraft.max_ram_mb = 4096;
         assert!(s.save(&path).is_ok());
         assert_eq!(Settings::load(&path).unwrap_or_default(), s);
@@ -333,6 +370,10 @@ mod tests {
         assert!(s.validate().is_err());
         s.ui.instance_image_opacity = 10;
         assert!(s.validate().is_ok());
+        s.ui.holiday_volume = 101;
+        assert!(s.validate().is_err());
+        s.ui.holiday_volume = 100;
+        assert!(s.validate().is_ok());
     }
 
     #[test]
@@ -350,6 +391,10 @@ mod tests {
         assert_eq!(s.ui.background_blur, 0);
         assert_eq!(s.ui.background_dim, 40);
         assert_eq!(s.ui.instance_image_opacity, 100);
+        // La Navidad llega activada en automático, con música y sonidos.
+        assert_eq!(s.ui.holiday_mode, HolidayMode::Auto);
+        assert!(s.ui.holiday_music && s.ui.holiday_sounds);
+        assert_eq!(s.ui.holiday_volume, 25);
     }
 
     #[test]

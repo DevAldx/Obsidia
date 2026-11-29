@@ -4,6 +4,7 @@
   import { toasts } from "../lib/toast.svelte";
   import { BACKGROUND_ACCEPT, BACKGROUND_TYPES, MAX_BACKGROUND_BYTES, base64Of, mimeOf, readAsDataUrl } from "../lib/files";
   import { errorText } from "../lib/format";
+  import { isHolidaySeason } from "../lib/holiday";
   import type { Settings, Theme } from "../lib/types";
   import Icon from "../components/Icon.svelte";
   import Logo from "../components/Logo.svelte";
@@ -17,7 +18,13 @@
     background_blur: 0,
     background_dim: 40,
     instance_image_opacity: 100,
+    holiday_mode: "auto",
+    holiday_music: true,
+    holiday_volume: 25,
+    holiday_sounds: true,
   };
+
+  const inSeason = isHolidaySeason();
 
   // El fondo y el icono se guardan al elegirlos; colores y efectos, con «Guardar».
   let uiDraft = $state<Settings["ui"]>({ ...(app.settings?.ui ?? DEFAULT_UI) });
@@ -278,6 +285,42 @@
       </label>
     </div>
   </section>
+
+  <section class="asset holiday">
+    <div class="asset-head">
+      <span class="holiday-badge"><Icon name="gift" size={20} /></span>
+      <div>
+        <strong>Navidad</strong>
+        <p class="hint">
+          Nieve, luces, colores, música y sonidos.
+          {#if uiDraft.holiday_mode === "auto"}{inSeason ? "Ahora está encendida (1 dic – 6 ene)." : "Se enciende sola del 1 de diciembre al 6 de enero."}{/if}
+        </p>
+      </div>
+    </div>
+    <div class="bg-controls">
+      <label class="field">
+        <span>Cuándo</span>
+        <select bind:value={uiDraft.holiday_mode}>
+          <option value="auto">Automática (1 dic – 6 ene)</option>
+          <option value="on">Siempre</option>
+          <option value="off">Nunca</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>Volumen de la música · {uiDraft.holiday_volume}%</span>
+        <input type="range" min="0" max="100" step="5" bind:value={uiDraft.holiday_volume} disabled={uiDraft.holiday_mode === "off"} />
+      </label>
+      <label class="field check">
+        <input type="checkbox" bind:checked={uiDraft.holiday_music} disabled={uiDraft.holiday_mode === "off"} />
+        <span>Música de Navidad</span>
+      </label>
+      <label class="field check">
+        <input type="checkbox" bind:checked={uiDraft.holiday_sounds} disabled={uiDraft.holiday_mode === "off"} />
+        <span>Sonidos al pulsar botones</span>
+      </label>
+    </div>
+    <p class="hint">La música se pausa sola mientras juegas y con el launcher minimizado. El botón de la nota musical de la barra superior la silencia al momento.</p>
+  </section>
 </div>
 
 {#if error}<div class="alert"><Icon name="alert" size={16} /><span>{error}</span></div>{/if}
@@ -513,6 +556,24 @@
     grid-template-columns: 1fr 1fr 1fr;
     gap: 12px;
     margin-top: 14px;
+  }
+  .holiday .bg-controls {
+    grid-template-columns: 1fr 1fr;
+    align-items: end;
+  }
+  .holiday > .hint {
+    margin-top: 12px;
+  }
+  .holiday-badge {
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 40px;
+    flex: none;
+    border-radius: 8px;
+    color: #fff8f2;
+    background: repeating-linear-gradient(-45deg, #e0384a 0 8px, #b8283a 8px 16px);
+    border: 1px solid rgb(244 197 92 / 0.5);
   }
   .alert {
     margin-top: 16px;

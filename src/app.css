@@ -291,3 +291,101 @@ select.input:disabled, .field select:disabled { cursor: default; }
 
 /* Modales compartidos (los diálogos antiguos usan .backdrop y .modal) */
 .backdrop { z-index: 60; }
+
+/* ───────────────────────── Navidad ─────────────────────────
+   Solo con data-holiday="true" (Ajustes → Apariencia → Navidad). Rojo, verde y
+   oro; bastones de caramelo en los botones principales y nieve sobre «Jugar».
+   La nieve, la guirnalda y el audio viven en components/Holiday.svelte. */
+:root[data-holiday="true"] {
+  --accent: #e0384a;
+  --accent-hover: #ff5c6c;
+  --accent-glow: rgba(224, 56, 74, 0.38);
+  --accent-ink: #fff8f2;
+  --holiday-green: #2fae66;
+  --holiday-gold: #f4c55c;
+  --holiday-red-dark: #b8283a;
+  --border-strong: rgba(255, 232, 214, 0.17);
+}
+:root[data-holiday="true"] body {
+  background:
+    radial-gradient(1100px 600px at 6% -12%, rgb(224 56 74 / 0.13), transparent 60%),
+    radial-gradient(900px 520px at 104% 110%, rgb(47 174 102 / 0.12), transparent 60%),
+    radial-gradient(600px 300px at 60% -20%, rgb(244 197 92 / 0.06), transparent 70%),
+    var(--background);
+}
+:root[data-holiday="true"] ::selection { background: rgb(47 174 102 / 0.45); }
+:root[data-holiday="true"] ::-webkit-scrollbar-thumb:hover { background-color: rgb(224 56 74 / 0.4); }
+
+/* Bastón de caramelo: rayas diagonales que se mueven al pasar el ratón. */
+:root[data-holiday="true"] .btn.primary {
+  background: repeating-linear-gradient(-45deg, var(--accent) 0 12px, var(--holiday-red-dark) 12px 24px);
+  background-size: 33.94px 33.94px;
+  text-shadow: 0 1px 0 rgb(0 0 0 / 0.25);
+}
+:root[data-holiday="true"] .btn.primary:hover:not(:disabled) {
+  background: repeating-linear-gradient(-45deg, var(--accent-hover) 0 12px, var(--accent) 12px 24px);
+  background-size: 33.94px 33.94px;
+  animation: candy-slide 0.9s linear infinite;
+}
+:root[data-holiday="true"] .btn:not(.primary):hover:not(:disabled) {
+  border-color: rgb(244 197 92 / 0.45);
+}
+@keyframes candy-slide {
+  to { background-position: 33.94px 0; }
+}
+
+/* «Jugar»: rayas blancas sobre rojo, nieve encima y un meneo al pasar el ratón. */
+:root[data-holiday="true"] .play.go {
+  background:
+    repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.16) 0 10px, transparent 10px 20px),
+    linear-gradient(180deg, var(--accent-hover), var(--accent) 55%, var(--holiday-red-dark));
+  background-size: 28.28px 28.28px, 100% 100%;
+  color: var(--accent-ink);
+  text-shadow: 0 1px 1px rgb(0 0 0 / 0.35);
+}
+:root[data-holiday="true"] .play.go::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 9px;
+  background:
+    radial-gradient(circle at 7px -1px, #fdfcff 6.5px, transparent 7px) 0 0 / 14px 9px repeat-x,
+    linear-gradient(#fdfcff, #fdfcff) 0 0 / 100% 3px no-repeat;
+  filter: drop-shadow(0 1px 0 rgb(0 0 0 / 0.12));
+  pointer-events: none;
+}
+:root[data-holiday="true"] .play.go:hover {
+  animation: candy-slide-play 0.8s linear infinite, jingle 0.5s ease-in-out;
+}
+@keyframes candy-slide-play {
+  to { background-position: 28.28px 0, 0 0; }
+}
+@keyframes jingle {
+  0%, 100% { rotate: 0deg; }
+  25% { rotate: -1.6deg; }
+  50% { rotate: 1.4deg; }
+  75% { rotate: -0.8deg; }
+}
+/* Barra de progreso de bastón de caramelo mientras se prepara el juego. */
+:root[data-holiday="true"] .play.prep .prep-fill {
+  background:
+    repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.22) 0 8px, transparent 8px 16px),
+    color-mix(in srgb, var(--accent) 65%, transparent);
+  background-size: 22.63px 22.63px, 100% 100%;
+}
+/* Solo con porcentaje: la indeterminada ya se mueve con su propia animación
+   (del componente, que Svelte renombra y aquí no se puede citar). */
+:root[data-holiday="true"] .play.prep .prep-fill:not(.indeterminate) {
+  animation: candy-slide-prep 0.7s linear infinite;
+}
+@keyframes candy-slide-prep {
+  to { background-position: 22.63px 0, 0 0; }
+}
+
+/* Pestañas: subrayado de bastón de caramelo. */
+:root[data-holiday="true"] .topbar nav button::after,
+:root[data-holiday="true"] .tabs button.active::after {
+  background: repeating-linear-gradient(90deg, var(--accent) 0 6px, #fdf6ee 6px 12px);
+}
+:root[data-holiday="true"] .eyebrow { color: var(--holiday-gold); }
+:root[data-holiday="true"] .card { border-color: rgb(244 197 92 / 0.12); }
