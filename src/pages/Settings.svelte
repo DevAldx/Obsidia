@@ -8,6 +8,7 @@
   import type { Settings, UpdateCheck } from "../lib/types";
   import Icon, { type IconName } from "../components/Icon.svelte";
   import SkinFace from "../components/SkinFace.svelte";
+  import SnowyCorner from "../components/SnowyCorner.svelte";
   import Appearance from "./Appearance.svelte";
   import About from "./About.svelte";
   import Skins from "./Skins.svelte";
@@ -131,6 +132,7 @@
         </button>
       {/each}
     {/each}
+    <SnowyCorner label="¡Feliz Navidad!" />
   </aside>
 
   <div class="content">

@@ -1,10 +1,12 @@
 <script lang="ts">
   /** Navidad: nieve, guirnalda de luces, música y sonidos de la interfaz.
    *  Solo hace algo cuando la decoración está activa (Ajustes → Apariencia). */
+  import { api } from "../lib/api";
   import { app, applyUi } from "../lib/app.svelte";
   import { holidayActive } from "../lib/holiday";
   import { nav } from "../lib/nav.svelte";
   import { sound } from "../lib/sound";
+  import HolidayScene from "./HolidayScene.svelte";
 
   const ui = $derived(app.settings?.ui);
 
@@ -32,6 +34,13 @@
   });
   const playingMinecraft = $derived(Object.values(app.games).includes("running"));
   const musicOn = $derived(active && !!ui?.holiday_music && !playingMinecraft && visible);
+
+  // Icono de la barra de tareas. También al quitar el icono propio (Apariencia).
+  $effect(() => {
+    if (!ui) return;
+    void app.launcherIcon;
+    api.setHolidayIcon(active).catch(() => {});
+  });
 
   $effect(() => sound.setVolume(ui?.holiday_volume ?? 25));
   $effect(() => sound.setSfx(active && !!ui?.holiday_sounds));
@@ -141,6 +150,8 @@
 </script>
 
 {#if active}
+  <!-- Fondo navideño, salvo que el jugador haya puesto su propio fondo -->
+  {#if !app.launcherBackground}<HolidayScene />{/if}
   {#if snowing}
     <canvas class="snow" bind:this={canvas} aria-hidden="true"></canvas>
   {/if}

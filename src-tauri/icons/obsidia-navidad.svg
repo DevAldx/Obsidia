@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Icono de Obsidia para Navidad: el mismo cubo, con nieve, gorro y vetas de luces. -->
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="40%" r="72%">
+      <stop offset="0" stop-color="#173a28"/>
+      <stop offset="0.6" stop-color="#0c1d15"/>
+      <stop offset="1" stop-color="#07100c"/>
+    </radialGradient>
+    <linearGradient id="left" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#25183f"/>
+      <stop offset="1" stop-color="#120c20"/>
+    </linearGradient>
+    <linearGradient id="right" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#36225c"/>
+      <stop offset="1" stop-color="#1a1130"/>
+    </linearGradient>
+    <linearGradient id="snow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#cfe2f5"/>
+    </linearGradient>
+    <linearGradient id="vein" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffe08a"/>
+      <stop offset="0.55" stop-color="#ff6a5a"/>
+      <stop offset="1" stop-color="#e0384a"/>
+    </linearGradient>
+    <linearGradient id="hat" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#b8283a"/>
+      <stop offset="0.6" stop-color="#e0384a"/>
+      <stop offset="1" stop-color="#ff5c6c"/>
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="9" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <rect width="1024" height="1024" rx="232" fill="url(#bg)"/>
+
+  <!-- Copos al fondo -->
+  <g fill="#ffffff">
+    <circle cx="150" cy="210" r="9" opacity="0.55"/>
+    <circle cx="880" cy="250" r="7" opacity="0.45"/>
+    <circle cx="120" cy="560" r="6" opacity="0.4"/>
+    <circle cx="905" cy="600" r="9" opacity="0.5"/>
+    <circle cx="200" cy="870" r="7" opacity="0.4"/>
+    <circle cx="840" cy="880" r="6" opacity="0.45"/>
+    <circle cx="330" cy="150" r="5" opacity="0.35"/>
+  </g>
+
+  <!-- Cubo isométrico: caras laterales de obsidiana -->
+  <polygon points="238,354 512,512 512,828 238,670" fill="url(#left)"/>
+  <polygon points="512,512 786,354 786,670 512,828" fill="url(#right)"/>
+
+  <!-- Vetas de luz (rojo y oro), en escalones de píxel -->
+  <g filter="url(#glow)">
+    <path d="M300 430 L344 455 L344 505 L388 530 L388 600 L432 625" fill="none" stroke="url(#vein)" stroke-width="24" stroke-linejoin="miter" stroke-linecap="square"/>
+    <path d="M556 700 L600 675 L600 625 L644 600 L644 545 L688 520 L688 470 L736 443" fill="none" stroke="url(#vein)" stroke-width="24" stroke-linejoin="miter" stroke-linecap="square"/>
+    <rect x="712" y="580" width="26" height="26" fill="#ffd35c"/>
+    <rect x="288" y="580" width="24" height="24" fill="#4ee08a"/>
+  </g>
+
+  <!-- Cara superior cubierta de nieve, que gotea por las aristas -->
+  <path d="M512,196 L786,354
+           L786,372 C772,388 758,372 748,392 C738,414 722,400 716,420 C708,446 690,430 684,452 L674,440
+           L512,534
+           L494,522 C486,548 468,536 462,520 C452,500 438,512 430,494 C420,474 404,486 396,466 C388,448 372,458 364,440
+           L238,372 L238,354 Z" fill="url(#snow)"/>
+  <path d="M512,226 L734,354 L512,482 L290,354 Z" fill="#ffffff" opacity="0.35"/>
+
+  <!-- Aristas -->
+  <line x1="512" y1="534" x2="512" y2="828" stroke="#c9a6ff" stroke-opacity="0.28" stroke-width="6"/>
+  <polygon points="786,372 786,670 512,828 238,670 238,372" fill="none" stroke="#d9c2ff" stroke-opacity="0.3" stroke-width="6" stroke-linejoin="round"/>
+
+  <!-- Gorro de Papá Noel ladeado sobre la esquina superior izquierda del cubo -->
+  <g transform="translate(300 318) rotate(-28) scale(0.84)">
+    <path d="M-126,-7 C-112,-107 -2,-187 118,-161 C178,-147 226,-107 238,-45 L190,-67 C178,-25 168,-7 128,5 Z" fill="url(#hat)"/>
+    <path d="M-52,-97 C8,-147 78,-157 138,-139" fill="none" stroke="#ff8c96" stroke-width="10" stroke-linecap="round" opacity="0.55"/>
+    <rect x="-150" y="-31" width="300" height="62" rx="31" fill="#f8f5ef"/>
+    <rect x="-150" y="-31" width="300" height="22" rx="11" fill="#ffffff"/>
+    <circle cx="248" cy="-43" r="42" fill="#f8f5ef"/>
+    <circle cx="236" cy="-55" r="16" fill="#ffffff"/>
+  </g>
+</svg>

@@ -9,11 +9,11 @@
   import Logo from "./Logo.svelte";
   import AccountMenu from "./AccountMenu.svelte";
 
-  const items: { id: Page; label: string; icon: IconName }[] = [
-    { id: "home", label: "Inicio", icon: "home" },
-    { id: "instances", label: "Instancias", icon: "library" },
-    { id: "discover", label: "Descubrir", icon: "compass" },
-    { id: "settings", label: "Ajustes", icon: "settings" },
+  const items: { id: Page; label: string; icon: IconName; xmas: IconName }[] = [
+    { id: "home", label: "Inicio", icon: "home", xmas: "tree" },
+    { id: "instances", label: "Instancias", icon: "library", xmas: "gift" },
+    { id: "discover", label: "Descubrir", icon: "compass", xmas: "star" },
+    { id: "settings", label: "Ajustes", icon: "settings", xmas: "snowflake" },
   ];
 
   // En un navegador normal (vite dev sin Tauri) no hay ventana que controlar.
@@ -54,8 +54,8 @@
   <button class="brand" onclick={() => nav.go("home")} title="Obsidia">
     <span class="logo-wrap">
       <Logo size={26} custom={app.launcherIcon} />
-      {#if holiday}
-        <!-- Gorro de Papá Noel -->
+      {#if holiday && app.launcherIcon}
+        <!-- Gorro de Papá Noel sobre el icono propio (el de Obsidia ya trae el suyo) -->
         <svg class="santa-hat" viewBox="0 0 32 26" aria-hidden="true">
           <path d="M4 20 C6 9 13 3 21 4 C25 4.5 28 8 27 13 L24 11 C23 15 22 18 22 20 Z" fill="#e0384a" />
           <path d="M9 9 C13 5 18 4 22 5" fill="none" stroke="#ff7a86" stroke-width="1.5" stroke-linecap="round" opacity=".7" />
@@ -71,7 +71,7 @@
   <nav aria-label="Secciones">
     {#each items as item (item.id)}
       <button class:active={nav.page === item.id} onclick={() => nav.go(item.id)} aria-current={nav.page === item.id ? "page" : undefined}>
-        <Icon name={item.icon} size={16} />
+        <Icon name={holiday ? item.xmas : item.icon} size={16} />
         <span>{item.label}</span>
       </button>
     {/each}

@@ -389,3 +389,97 @@ select.input:disabled, .field select:disabled { cursor: default; }
 }
 :root[data-holiday="true"] .eyebrow { color: var(--holiday-gold); }
 :root[data-holiday="true"] .card { border-color: rgb(244 197 92 / 0.12); }
+
+/* ── Navidad en toda la interfaz ── */
+
+/* Nieve encima de paneles y ventanas. */
+:root[data-holiday="true"] :is(.card, .modal-panel, .modal, .asset) {
+  position: relative;
+}
+:root[data-holiday="true"] :is(.card, .modal-panel, .modal, .asset)::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: -5px;
+  height: 11px;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 11px 7px, #f6f9ff 7px, transparent 7.5px) 0 0 / 24px 11px repeat-x,
+    radial-gradient(circle at 6px 9px, #e3ecf7 5px, transparent 5.5px) 12px 1px / 24px 11px repeat-x;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.3));
+}
+
+/* Barra superior: brillo rojo a la izquierda y verde a la derecha. */
+:root[data-holiday="true"] .topbar {
+  background:
+    linear-gradient(90deg, rgb(150 24 40 / 0.4), transparent 32%, transparent 68%, rgb(24 110 60 / 0.35)),
+    rgb(var(--surface) / 0.88);
+}
+
+/* Campos: brillo dorado al escribir. */
+:root[data-holiday="true"] .field input:focus,
+:root[data-holiday="true"] .field select:focus,
+:root[data-holiday="true"] .field textarea:focus,
+:root[data-holiday="true"] .input:focus {
+  border-color: var(--holiday-gold);
+  box-shadow: 0 0 0 3px rgb(244 197 92 / 0.16);
+}
+
+/* Barras de progreso de bastón de caramelo. */
+:root[data-holiday="true"] .progress > div {
+  background: repeating-linear-gradient(-45deg, var(--accent) 0 6px, #fdf2ea 6px 12px);
+  background-size: 16.97px 16.97px;
+  animation: candy-slide-bar 0.6s linear infinite;
+}
+:root[data-holiday="true"] .progress > div.indeterminate {
+  animation: indeterminate 1.1s ease-in-out infinite alternate, candy-slide-bar 0.6s linear infinite;
+}
+@keyframes candy-slide-bar {
+  to { background-position: 16.97px 0; }
+}
+
+/* Esqueletos de carga en rojo, verde y blanco. */
+:root[data-holiday="true"] .skeleton {
+  background: linear-gradient(90deg, rgb(224 56 74 / 0.08) 0%, rgb(255 255 255 / 0.12) 25%, rgb(47 174 102 / 0.1) 50%, rgb(255 255 255 / 0.12) 75%, rgb(224 56 74 / 0.08) 100%);
+  background-size: 200% 100%;
+}
+
+/* Fondo de una instancia sin imagen: noche nevada con pinos. */
+:root[data-holiday="true"] .obsidia-bg {
+  background-color: #0d1630;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 160' preserveAspectRatio='none'%3E%3Cpath d='M0 120 C60 100 120 115 200 105 S340 95 400 112 L400 160 L0 160Z' fill='%239fb4d3'/%3E%3Cpath d='M0 138 C80 126 160 142 240 132 S360 128 400 136 L400 160 L0 160Z' fill='%23e6eef9'/%3E%3Cg fill='%231a4f35'%3E%3Cpath d='M40 118 l14 -34 l14 34z M46 100 l8 -24 l8 24z'/%3E%3Cpath d='M300 112 l12 -30 l12 30z M305 96 l7 -20 l7 20z'/%3E%3Cpath d='M350 116 l10 -24 l10 24z'/%3E%3C/g%3E%3Cg fill='%23fff' opacity='.8'%3E%3Ccircle cx='80' cy='30' r='1.4'/%3E%3Ccircle cx='160' cy='18' r='1'/%3E%3Ccircle cx='230' cy='40' r='1.3'/%3E%3Ccircle cx='330' cy='22' r='1.1'/%3E%3Ccircle cx='120' cy='60' r='.9'/%3E%3Ccircle cx='280' cy='64' r='1'/%3E%3C/g%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 78% 18%, rgb(47 224 160 / 0.16), transparent 55%),
+    linear-gradient(180deg, #0a1027 0%, #16224a 70%, #1c2a4c 100%);
+  background-size: 100% 70%, auto, auto;
+  background-position: bottom, center, center;
+  background-repeat: no-repeat;
+}
+
+/* Avisos con borde dorado y un toque de nieve. */
+:root[data-holiday="true"] .toast {
+  border-left-color: var(--holiday-gold);
+  background-image: linear-gradient(90deg, rgb(224 56 74 / 0.08), transparent 40%);
+}
+:root[data-holiday="true"] .toast.success { border-left-color: var(--holiday-green); }
+
+/* Barras de desplazamiento */
+:root[data-holiday="true"] ::-webkit-scrollbar-thumb { background-color: rgb(224 56 74 / 0.22); }
+:root[data-holiday="true"] ::-webkit-scrollbar-thumb:hover { background-color: rgb(47 174 102 / 0.4); }
+
+/* Títulos de página con subrayado de guirnalda. */
+:root[data-holiday="true"] :is(.subnav h1, .list-head h1, .title.display) {
+  background-image: repeating-linear-gradient(90deg, var(--accent) 0 8px, var(--holiday-green) 8px 16px, var(--holiday-gold) 16px 24px);
+  background-size: min(100%, 144px) 3px;
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  padding-bottom: 6px;
+}
+
+/* Con el paisaje de fondo, las páginas con mucho texto llevan un velo oscuro
+   para leerse bien. Inicio no: sus bloques ya tienen fondo y se luce el paisaje. */
+:root[data-holiday="true"] .page:not(.page-home) {
+  background: rgb(8 10 20 / 0.8);
+}

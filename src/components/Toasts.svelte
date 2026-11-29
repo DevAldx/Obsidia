@@ -2,15 +2,20 @@
   import { fly } from "svelte/transition";
   import { toasts } from "../lib/toast.svelte";
   import { app } from "../lib/app.svelte";
-  import Icon from "./Icon.svelte";
+  import Icon, { type IconName } from "./Icon.svelte";
+  import { holidayActive } from "../lib/holiday";
 
   const ms = $derived(app.settings?.ui.animations === false ? 0 : 180);
+  const holiday = $derived(holidayActive(app.settings?.ui));
+  // En Navidad: regalo si sale bien, copo para información.
+  const iconFor = (kind: string): IconName =>
+    kind === "error" ? "alert" : kind === "success" ? (holiday ? "gift" : "check") : holiday ? "snowflake" : "info";
 </script>
 
 <div class="toasts" aria-live="polite">
   {#each toasts.list as t (t.id)}
     <div class="toast {t.kind}" transition:fly={{ x: 24, duration: ms }}>
-      <Icon name={t.kind === "error" ? "alert" : t.kind === "success" ? "check" : "info"} size={16} />
+      <Icon name={iconFor(t.kind)} size={16} />
       <span>{t.text}</span>
       <button onclick={() => toasts.dismiss(t.id)} aria-label="Descartar"><Icon name="close" size={14} /></button>
     </div>

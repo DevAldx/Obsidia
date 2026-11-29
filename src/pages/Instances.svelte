@@ -15,6 +15,7 @@
   import CreateInstanceModal from "../components/CreateInstanceModal.svelte";
   import ImportByCodeModal from "../components/ImportByCodeModal.svelte";
   import ShareCodeModal from "../components/ShareCodeModal.svelte";
+  import SnowyCorner from "../components/SnowyCorner.svelte";
 
   let query = $state("");
   let creating = $state(false);
@@ -147,6 +148,7 @@
         </div>
       </div>
     {/if}
+    <SnowyCorner />
   </aside>
 
   <!-- ───────────── Detalle ───────────── -->

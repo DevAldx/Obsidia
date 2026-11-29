@@ -3,6 +3,10 @@
   import { fade, scale } from "svelte/transition";
   import Icon from "./Icon.svelte";
   import { app } from "../lib/app.svelte";
+  import { holidayActive } from "../lib/holiday";
+  import PixelSnowman from "./PixelSnowman.svelte";
+
+  const holiday = $derived(holidayActive(app.settings?.ui));
 
   let {
     title,
@@ -49,6 +53,7 @@
         <h3>{title}</h3>
         {#if subtitle}<p class="hint">{subtitle}</p>{/if}
       </div>
+      {#if holiday}<span class="xmas-peek"><PixelSnowman size={38} /></span>{/if}
       <button class="btn ghost icon sm" onclick={close} disabled={busy} aria-label="Cerrar">
         <Icon name="close" size={16} />
       </button>
@@ -85,6 +90,11 @@
     justify-content: space-between;
     gap: 12px;
     padding: 18px 20px 12px;
+  }
+  .xmas-peek {
+    margin-left: auto;
+    margin-top: -8px;
+    margin-bottom: -6px;
   }
   .body {
     padding: 4px 20px 18px;

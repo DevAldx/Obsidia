@@ -13,6 +13,12 @@
   import Icon from "../components/Icon.svelte";
   import CreateInstanceModal from "../components/CreateInstanceModal.svelte";
   import ImportByCodeModal from "../components/ImportByCodeModal.svelte";
+  import PixelSnowman from "../components/PixelSnowman.svelte";
+  import { holidayActive } from "../lib/holiday";
+  import { present } from "../lib/pixelart";
+
+  const holiday = $derived(holidayActive(app.settings?.ui));
+  const giftPx = present(7, 6, "#2fae66", "#ffd35c");
 
   const inst = $derived(app.selected);
   const bg = $derived(inst ? app.backgrounds[inst.id] : undefined);
@@ -81,6 +87,21 @@
       ></div>
     {/if}
     <div class="shade"></div>
+    {#if holiday}
+      <!-- Navidad: nieve acumulada abajo y un muñeco de nieve que saluda -->
+      <div class="stage-xmas" aria-hidden="true">
+        <svg class="drift" viewBox="0 0 1000 40" preserveAspectRatio="none">
+          <path d="M0 40 L0 22 C 80 8, 160 26, 250 16 S 420 4, 520 18 S 700 30, 800 14 S 940 8, 1000 20 L1000 40 Z" fill="#eef4fb" />
+          <path d="M0 40 L0 30 C 120 22, 260 34, 400 28 S 700 22, 820 30 S 950 26, 1000 30 L1000 40 Z" fill="#d6e3f2" />
+        </svg>
+        <div class="buddy">
+          <PixelSnowman size={120} wave />
+          <svg class="gift" viewBox="0 0 7 6" shape-rendering="crispEdges">
+            {#each giftPx as [x, y, w, h, f]}<rect {x} {y} width={w} height={h} fill={f} />{/each}
+          </svg>
+        </div>
+      </div>
+    {/if}
 
     {#if inst}
       <div class="stage-main">
@@ -325,6 +346,39 @@
       linear-gradient(90deg, rgb(9 8 13 / 0.92) 0%, rgb(9 8 13 / 0.55) 45%, rgb(9 8 13 / 0.15) 75%, rgb(9 8 13 / 0.5) 100%),
       linear-gradient(0deg, rgb(9 8 13 / 0.85) 0%, transparent 55%);
     pointer-events: none;
+  }
+  /* Navidad */
+  .stage-xmas {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .drift {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 34px;
+    filter: drop-shadow(0 -2px 4px rgb(0 0 0 / 0.25));
+  }
+  .buddy {
+    position: absolute;
+    right: 310px;
+    bottom: 14px;
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+  }
+  .gift {
+    width: 42px;
+    height: 36px;
+    filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.35));
+  }
+  @media (max-width: 1100px) {
+    .buddy {
+      display: none;
+    }
   }
   .stage-main {
     position: relative;

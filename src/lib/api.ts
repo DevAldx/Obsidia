@@ -81,6 +81,8 @@ export const api = {
   setLauncherIcon: (mime: string, dataBase64: string) =>
     call<void>("set_launcher_icon", { mime, dataBase64 }),
   clearLauncherIcon: () => call<void>("clear_launcher_icon"),
+  /** Icono de la ventana: el navideño en Navidad y el normal el resto del año. */
+  setHolidayIcon: (on: boolean) => call<void>("set_holiday_icon", { on }),
   fetchShareManifest: (code: string) => call<InstanceManifest>("fetch_share_manifest", { code }),
   importFromCode: (manifest: InstanceManifest) =>
     call<void>("import_from_code", { code: manifest.code, manifest }),

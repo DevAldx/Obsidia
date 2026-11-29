@@ -1622,6 +1622,27 @@ fn clear_launcher_icon(app: AppHandle, state: State<'_, AppState>) -> CmdResult<
     Ok(())
 }
 
+/// Icono de la ventana (barra de tareas) según la Navidad. El del instalador y
+/// el escritorio es el del paquete; este se cambia en marcha para volver al
+/// normal fuera de fechas. Un icono propio (Apariencia) siempre manda.
+const ICON_NORMAL: &[u8] = include_bytes!("../icons/obsidia-256.png");
+const ICON_HOLIDAY: &[u8] = include_bytes!("../icons/obsidia-navidad-256.png");
+
+#[tauri::command]
+fn set_holiday_icon(app: AppHandle, state: State<'_, AppState>, on: bool) -> CmdResult<()> {
+    if background::load_launcher_icon(state.paths.config_dir())?.is_some() {
+        return Ok(());
+    }
+    let icon = tauri::image::Image::from_bytes(if on { ICON_HOLIDAY } else { ICON_NORMAL })
+        .map_err(|e| CommandError::new(format!("icono no válido: {e}")))?;
+    for label in ["main", "signin"] {
+        if let Some(window) = app.get_webview_window(label) {
+            let _ = window.set_icon(icon.clone());
+        }
+    }
+    Ok(())
+}
+
 // ───────────────────────────── Jugar ─────────────────────────────
 
 #[derive(Clone, Serialize)]
@@ -2278,6 +2299,7 @@ pub fn run() {
             get_launcher_icon,
             set_launcher_icon,
             clear_launcher_icon,
+            set_holiday_icon,
             fetch_share_manifest,
             import_from_code,
             export_manifest_template,

@@ -5,6 +5,17 @@
   import { applyUi } from "./lib/app.svelte";
   import type { StartupProgress } from "./lib/types";
   import Logo from "./components/Logo.svelte";
+  import PixelSnowman from "./components/PixelSnowman.svelte";
+  import { holidayActive } from "./lib/holiday";
+
+  let holiday = $state(false);
+  // Copos de la pantalla de carga (CSS, sin canvas).
+  const flakes = Array.from({ length: 40 }, (_, i) => ({
+    left: (i * 37) % 100,
+    delay: -((i * 1.37) % 8),
+    dur: 6 + ((i * 7) % 6),
+    size: 2 + (i % 3),
+  }));
 
   const stepNames = ["Configuración", "Actualización", "Java", "Instancias", "Listo"];
 
@@ -49,7 +60,10 @@
 
       try {
         const settings = await api.getSettings();
-        if (!disposed) applyUi(settings.ui);
+        if (!disposed) {
+          applyUi(settings.ui);
+          holiday = holidayActive(settings.ui);
+        }
       } catch {
         // Tema predeterminado.
       }
@@ -71,16 +85,26 @@
   });
 </script>
 
-<div class="splash">
+<div class="splash" class:xmas={holiday}>
   <div class="veins" aria-hidden="true"></div>
+  {#if holiday}
+    <div class="flakes" aria-hidden="true">
+      {#each flakes as f}
+        <i style:left={`${f.left}%`} style:width={`${f.size}px`} style:height={`${f.size}px`} style:animation-delay={`${f.delay}s`} style:animation-duration={`${f.dur}s`}></i>
+      {/each}
+    </div>
+    <div class="ground" aria-hidden="true">
+      <span class="buddy"><PixelSnowman size={86} wave /></span>
+    </div>
+  {/if}
 
   <div class="stage">
     <div class="mark">
-      <Logo size={76} custom={icon} />
+      <Logo size={76} custom={icon} {holiday} />
     </div>
 
     <h1>OBSIDIA</h1>
-    <p class="tagline">Forjado para jugar</p>
+    <p class="tagline">{holiday ? "¡Feliz Navidad!" : "Forjado para jugar"}</p>
 
     <div class="status" aria-live="polite">
       <div class="status-line">
@@ -239,5 +263,64 @@
   }
   @keyframes blink {
     50% { opacity: 0.4; }
+  }
+
+  /* ── Navidad ── */
+  .splash.xmas {
+    background:
+      radial-gradient(420px 260px at 50% 36%, rgb(224 56 74 / 0.22), transparent 70%),
+      radial-gradient(500px 300px at 80% 100%, rgb(47 174 102 / 0.16), transparent 70%),
+      linear-gradient(170deg, #0d1630 0%, #0a0f22 60%, #070a16 100%);
+  }
+  .xmas .veins {
+    opacity: 0.25;
+  }
+  .xmas .tagline {
+    color: var(--holiday-gold, #f4c55c);
+  }
+  .xmas .fill {
+    background: repeating-linear-gradient(-45deg, #e0384a 0 6px, #fdf2ea 6px 12px);
+  }
+  .xmas .step.done,
+  .xmas .step.current {
+    background: #2fae66;
+  }
+  .flakes {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .flakes i {
+    position: absolute;
+    top: -6px;
+    border-radius: 50%;
+    background: #fff;
+    opacity: 0.8;
+    animation: fall linear infinite;
+  }
+  @keyframes fall {
+    to { transform: translate(18px, 110vh); }
+  }
+  .ground {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 46px;
+    background: radial-gradient(120% 90px at 50% 100%, #e6eef9 60%, transparent 61%);
+    pointer-events: none;
+  }
+  .buddy {
+    position: absolute;
+    right: 28px;
+    bottom: 40px;
+  }
+  /* El pie queda sobre la nieve: texto oscuro para que se lea. */
+  .xmas footer {
+    position: relative;
+    z-index: 1;
+    color: rgb(36 52 84 / 0.85);
+    font-weight: 600;
   }
 </style>
