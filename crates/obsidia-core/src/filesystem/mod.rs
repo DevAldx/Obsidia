@@ -152,6 +152,19 @@ pub fn join_safe(base: &Path, untrusted: &str) -> Result<PathBuf> {
     }
 }
 
+/// Nombres que Windows reserva para dispositivos (`NUL`, `COM1`…), con o sin
+/// extensión. Escribir en ellos no crea el archivo esperado.
+pub fn is_reserved_file_name(name: &str) -> bool {
+    const RESERVED: &[&str] = &[
+        "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7",
+        "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+    ];
+    let stem = name.split('.').next().unwrap_or(name).trim_end_matches(' ');
+    RESERVED
+        .iter()
+        .any(|r| stem.eq_ignore_ascii_case(r))
+}
+
 /// Valida un componente de ruta que viene de datos externos (id de versión, de
 /// asset index, de config de logging): solo `[A-Za-z0-9._-]`, sin `..`.
 pub fn validate_component(s: &str) -> Result<&str> {
