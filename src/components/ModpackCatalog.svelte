@@ -17,41 +17,37 @@
   let sort = $state<SearchSort>("downloads");
   let hits = $state<SearchHit[]>([]);
   let total = $state(0);
-  /** Siguiente `offset` de Modrinth: cuenta lo recibido, no lo mostrado (se quitan duplicados). */
-  let nextOffset = $state(0);
+  let page = $state(1);
   let loading = $state(false);
   let error = $state("");
-  /** Fallo al pedir la página siguiente: se muestra junto al botón, no arriba. */
-  let moreError = $state("");
   let seq = 0;
   const PAGE = 18;
+  const totalPages = $derived(Math.max(1, Math.ceil(total / PAGE)));
 
-  async function search(append = false) {
+  async function search(resetPage = true) {
     const mine = ++seq;
     loading = true;
     error = "";
-    moreError = "";
     try {
+      if (resetPage) page = 1;
       const res = await api.modrinthSearch({
         query,
         project_type: "modpack",
         loader: "fabric",
-        offset: append ? nextOffset : 0,
+        offset: (page - 1) * PAGE,
         limit: PAGE,
         sort,
       });
       if (mine !== seq) return;
       // Entre páginas Modrinth puede repetir un proyecto; una clave repetida
       // rompe la lista, así que solo se añaden los que no estaban.
-      const seen = new Set(append ? hits.map((h) => h.project_id) : []);
+      const seen = new Set(hits.map((h) => h.project_id));
       const fresh = res.hits.filter((h) => !seen.has(h.project_id) && seen.add(h.project_id));
-      hits = append ? [...hits, ...fresh] : fresh;
-      nextOffset = res.offset + res.hits.length;
+      hits = fresh;
       total = res.total_hits;
     } catch (e) {
       if (mine !== seq) return;
-      if (append) moreError = errorText(e);
-      else error = errorText(e);
+      error = errorText(e);
     } finally {
       if (mine === seq) loading = false;
     }
@@ -63,6 +59,35 @@
     const t = setTimeout(() => void search(), 300);
     return () => clearTimeout(t);
   });
+
+  function goPage(p: number) {
+    if (p < 1 || p > totalPages || p === page || loading) return;
+    page = p;
+    void search(false);
+  }
+
+  function prevPage() {
+    goPage(page - 1);
+  }
+
+  function nextPage() {
+    goPage(page + 1);
+  }
+
+  /** Genera números de página con elipsis para la barra de paginación. */
+  function paginationPages(): (number | '...')[] {
+    const total = totalPages;
+    const current = page;
+    if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+    const pages: (number | '...')[] = [1];
+    if (current > 3) pages.push('...');
+    const start = Math.max(2, current - 1);
+    const end = Math.min(total - 1, current + 1);
+    for (let i = start; i <= end; i++) pages.push(i);
+    if (current < total - 2) pages.push('...');
+    pages.push(total);
+    return pages;
+  }
 
   // ───── Comunidad ─────
   let catalog = $state<CatalogEntry[] | null>(null);
@@ -179,11 +204,23 @@
         {/if}
       {/each}
     </div>
-    {#if hits.length > 0 && nextOffset < total}
-      <div class="more">
-          {#if moreError}<span class="more-error"><Icon name="alert" size={14} /> No se pudieron cargar más: {moreError}</span>{/if}
-          <button class="btn" disabled={loading} onclick={() => search(true)}>{loading ? "Cargando…" : moreError ? "Reintentar" : "Cargar más"}</button>
+    {#if hits.length > 0 && totalPages > 1}
+      <nav class="pagination" aria-label="Paginación de modpacks">
+        <button class="btn sm" onclick={prevPage} disabled={page <= 1 || loading}><Icon name="chevronLeft" size={14} /> Anterior</button>
+        <div class="pages">
+          {#each paginationPages() as p (p)}
+            {#if p === '...'}
+              <span class="ellipsis">…</span>
+            {:else if p === page}
+              <button class="btn sm active" aria-current="page">{p}</button>
+            {:else}
+              <button class="btn sm" onclick={() => goPage(p)}>{p}</button>
+            {/if}
+          {/each}
         </div>
+        <button class="btn sm" onclick={nextPage} disabled={page >= totalPages || loading}>Siguiente <Icon name="chevronRight" size={14} /></button>
+      </nav>
+      <p class="pagination-info">{hits.length} de {total} modpacks · Página {page} de {totalPages}</p>
     {/if}
   {:else}
     <div class="bar">
@@ -378,18 +415,38 @@
     font-size: 11.5px;
     color: var(--muted);
   }
-  .more {
+  .pagination {
     display: flex;
-    flex-direction: column;
     align-items: center;
-    gap: 6px;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 16px;
+    flex-wrap: wrap;
   }
-  .more-error {
-    display: inline-flex;
+  .pages {
+    display: flex;
     align-items: center;
-    gap: 6px;
-    font-size: 12.5px;
-    color: var(--danger);
+    gap: 4px;
+  }
+  .pages .btn {
+    min-width: 36px;
+    height: 32px;
+    padding: 0 8px;
+  }
+  .pages .btn.active {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-color: var(--accent);
+  }
+  .pages .ellipsis {
+    color: var(--muted);
+    padding: 0 4px;
+  }
+  .pagination-info {
+    width: 100%;
     text-align: center;
+    margin: 8px 0 0;
+    font-size: 12px;
+    color: var(--muted);
   }
 </style>

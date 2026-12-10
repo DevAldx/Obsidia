@@ -43,17 +43,22 @@ const MRPACK_HOSTS: &[&str] = &[
 const MAX_SEARCH_LIMIT: u32 = 40;
 /// Tope de proyectos que puede arrastrar un mod con sus dependencias.
 const MAX_DEPENDENCIES: usize = 64;
-const MAX_MRPACK_BYTES: usize = 256 * 1024 * 1024;
+/// Tamaño máximo del archivo `.mrpack` (1 GiB para packs grandes).
+const MAX_MRPACK_BYTES: usize = 1024 * 1024 * 1024;
 const MAX_MRPACK_FILES: usize = 2000;
 const MAX_INDEX_BYTES: u64 = 8 * 1024 * 1024;
 const MAX_OVERRIDE_ENTRIES: usize = 20_000;
 const MAX_OVERRIDES_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+/// Tope por archivo de `overrides/`: evita que una entrada de zip muy
+/// comprimida obligue a reservar cientos de MB de golpe.
+const MAX_OVERRIDE_ENTRY_BYTES: u64 = 256 * 1024 * 1024;
 const MAX_FILE_BYTES: u64 = 1024 * 1024 * 1024;
 
 pub fn http_client() -> Result<reqwest::Client> {
     reqwest::Client::builder()
         .user_agent(USER_AGENT)
         .https_only(true)
+        .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(Duration::from_secs(15))
         .timeout(Duration::from_secs(60))
         .build()
@@ -96,6 +101,11 @@ async fn get_json<T: serde::de::DeserializeOwned>(client: &reqwest::Client, url:
         let status = resp.status();
         if status.as_u16() == 404 {
             return Err(CoreError::invalid("Modrinth no tiene ese proyecto o versión"));
+        }
+        if status.is_redirection() {
+            return Err(CoreError::Network(format!(
+                "Modrinth redirigió la petición a otro sitio ({status})"
+            )));
         }
         if status.as_u16() == 429 || status.is_server_error() {
             last = CoreError::Network(format!("Modrinth respondió {status}"));
@@ -363,7 +373,13 @@ fn safe_jar_name(name: &str) -> Result<String> {
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
-    if base.is_empty() || base != name || !base.to_ascii_lowercase().ends_with(".jar") || base.len() > 255 {
+    if base.is_empty()
+        || base != name
+        || !base.to_ascii_lowercase().ends_with(".jar")
+        || base.len() > 255
+        || base.ends_with(['.', ' '])
+        || filesystem::is_reserved_file_name(&base)
+    {
         return Err(CoreError::invalid(format!("nombre de archivo no válido: {name}")));
     }
     Ok(base)
@@ -602,8 +618,13 @@ fn parse_mrpack(bytes: &[u8]) -> Result<(MrpackIndex, Vec<PackFile>, usize)> {
     let mut overrides = 0;
     for i in 0..zip.len() {
         let entry = zip.by_index(i).map_err(|e| CoreError::invalid(format!("modpack dañado: {e}")))?;
-        if entry.is_file() && override_target(entry.name()).is_some() {
-            overrides += 1;
+        if entry.is_file() {
+            if let Some((rel, _)) = override_target(entry.name()) {
+                // Se valida aquí y no solo al extraer: así la vista previa no
+                // acepta un pack que fallaría después de descargar los mods.
+                validate_pack_path(rel)?;
+                overrides += 1;
+            }
         }
     }
     if overrides > MAX_OVERRIDE_ENTRIES {
@@ -826,10 +847,16 @@ fn extract_overrides(bytes: &[u8], dir: &Path) -> Result<()> {
         let dest = join_safe(dir, &rel)?;
         let mut data = Vec::new();
         let remaining = MAX_OVERRIDES_BYTES.saturating_sub(written);
+        let limit = remaining.min(MAX_OVERRIDE_ENTRY_BYTES);
         (&mut entry)
-            .take(remaining + 1)
+            .take(limit + 1)
             .read_to_end(&mut data)
             .map_err(|e| CoreError::invalid(format!("no se pudo leer {rel}: {e}")))?;
+        if data.len() as u64 > limit {
+            return Err(CoreError::invalid(format!(
+                "{rel} es demasiado grande para ser configuración del pack"
+            )));
+        }
         written += data.len() as u64;
         if written > MAX_OVERRIDES_BYTES {
             return Err(CoreError::invalid("el modpack ocupa demasiado al descomprimirlo"));

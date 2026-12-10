@@ -3,7 +3,10 @@
 
 use std::{
     collections::HashMap,
-    sync::{Arc, Mutex, MutexGuard},
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Arc, Mutex, MutexGuard,
+    },
     time::Duration,
 };
 
@@ -50,6 +53,9 @@ struct AppState {
     auth_http: reqwest::Client,
     sign_in_cancel: Mutex<Option<oneshot::Sender<()>>>,
     sign_in_code: Mutex<Option<SignInCodeState>>,
+    /// Identifica el flujo de inicio de sesión más reciente. Un flujo antiguo
+    /// que termina tarde no debe borrar el estado ni cerrar la ventana del nuevo.
+    sign_in_generation: AtomicU64,
     /// Progreso real del arranque que muestra la ventana de bienvenida.
     startup: Mutex<StartupProgress>,
     /// Momento en que la bienvenida terminó de pintarse y se hizo visible.
@@ -88,6 +94,11 @@ impl AppState {
         self.sign_in_code
             .lock()
             .map_err(|_| CommandError::new("estado interno corrupto, reinicia Obsidia"))
+    }
+
+    /// Reserva un identificador nuevo para el siguiente flujo de inicio de sesión.
+    fn next_sign_in_generation(&self) -> u64 {
+        self.sign_in_generation.fetch_add(1, Ordering::SeqCst) + 1
     }
 
     fn startup(&self) -> Result<MutexGuard<'_, StartupProgress>, CommandError> {
@@ -138,8 +149,8 @@ const MAX_BACKGROUND_B64: usize = 21 * 1024 * 1024; // 15 MB de imagen + margen
 const MAX_ICON_B64: usize = 6 * 1024 * 1024; // 4 MB de PNG + margen
 const MAX_MOD_B64: usize = 268 * 1024 * 1024; // 200 MB por mod + margen
 const MAX_MOD_FILES: usize = 256;
-/// 256 MB de `.mrpack` en base64 (+ margen).
-const MAX_MRPACK_B64: usize = 344 * 1024 * 1024;
+/// 1 GiB de `.mrpack` en base64 ≈ 1.33 GiB (+ margen).
+const MAX_MRPACK_B64: usize = 1400 * 1024 * 1024;
 // Tope agregado del IPC: evita que 256 archivos de 200 MB se decodifiquen a la
 // vez (hasta ~51 GB en memoria) y agoten el proceso.
 const MAX_MOD_TOTAL_B64: usize = 1024 * 1024 * 1024; // 1 GiB codificado
@@ -470,6 +481,7 @@ async fn finish_sign_in(
     code: &auth::DeviceCode,
     cancel: oneshot::Receiver<()>,
     flow: AuthFlow,
+    generation: u64,
 ) -> Result<Account, CoreError> {
     let tokens = match flow {
         AuthFlow::Legacy => auth::wait_for_legacy_sign_in(http, ep, code, cancel).await?,
@@ -479,11 +491,14 @@ async fn finish_sign_in(
         AuthFlow::Legacy => auth::chain_from_legacy_msa(http, ep, &tokens.access_token).await?,
         AuthFlow::Azure => auth::chain_from_msa(http, ep, &tokens.access_token).await?,
     };
+    let state = app.state::<AppState>();
+    // Un flujo reemplazado no debe sobrescribir la cuenta del flujo actual.
+    if state.sign_in_generation.load(Ordering::SeqCst) != generation {
+        return Err(CoreError::Auth("inicio de sesión cancelado".into()));
+    }
     let mut account: Account = profile.into();
     account.flow = flow;
-    app.state::<AppState>()
-        .auth_store
-        .save(&tokens.refresh_token, &account)?;
+    state.auth_store.save(&tokens.refresh_token, &account)?;
     Ok(account)
 }
 
@@ -495,11 +510,18 @@ fn spawn_sign_in(
     code: auth::DeviceCode,
     cancel: oneshot::Receiver<()>,
     flow: AuthFlow,
+    generation: u64,
 ) {
     tauri::async_runtime::spawn(async move {
-        let result = finish_sign_in(&app, &http, &ep, &client_id, &code, cancel, flow).await;
+        let result =
+            finish_sign_in(&app, &http, &ep, &client_id, &code, cancel, flow, generation).await;
         {
             let state = app.state::<AppState>();
+            // Si ya hay un flujo más nuevo, este terminó tarde: no puede tocar
+            // el estado compartido ni cerrar la ventana del flujo actual.
+            if state.sign_in_generation.load(Ordering::SeqCst) != generation {
+                return;
+            }
             let _ = state.sign_in_cancel().map(|mut slot| *slot = None);
             let _ = state.pending_sign_in().map(|mut pending| *pending = None);
         }
@@ -535,6 +557,7 @@ async fn begin_sign_in(app: AppHandle, state: State<'_, AppState>) -> CmdResult<
     let code = auth::begin(&state.auth_http, &ep, &client_id).await?;
     let event = store_sign_in_code(state.inner(), &code, false)?;
 
+    let generation = state.next_sign_in_generation();
     let (tx, rx) = oneshot::channel();
     *state.sign_in_cancel()? = Some(tx);
     emit_auth_state(&app, "connecting", None, None);
@@ -546,6 +569,7 @@ async fn begin_sign_in(app: AppHandle, state: State<'_, AppState>) -> CmdResult<
         code,
         rx,
         AuthFlow::Azure,
+        generation,
     );
     Ok(show_sign_in_window(&app, state.inner(), event))
 }
@@ -564,6 +588,7 @@ async fn begin_legacy_sign_in(
     let code = auth::begin_legacy(&state.auth_http, &ep).await?;
     let event = store_sign_in_code(state.inner(), &code, true)?;
 
+    let generation = state.next_sign_in_generation();
     let (tx, rx) = oneshot::channel();
     *state.sign_in_cancel()? = Some(tx);
     emit_auth_state(&app, "connecting", None, None);
@@ -575,6 +600,7 @@ async fn begin_legacy_sign_in(
         code,
         rx,
         AuthFlow::Legacy,
+        generation,
     );
     Ok(show_sign_in_window(&app, state.inner(), event))
 }
@@ -2193,6 +2219,7 @@ pub fn run() {
                 games: Mutex::new(HashMap::new()),
                 sign_in_cancel: Mutex::new(None),
                 sign_in_code: Mutex::new(None),
+                sign_in_generation: AtomicU64::new(0),
                 startup: Mutex::new(StartupProgress::new()),
                 splash_shown_at: Mutex::new(None),
                 news: Mutex::new(None),
