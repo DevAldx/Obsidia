@@ -63,7 +63,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDMxMUM1NTdGMURDNDk4RDIKUldUU21NUWRmMVVjTWViSFMwSUwyNDRaazBZczM4dVMwR3dNMmdPankxckRDN0phTXBZNkl3eE8K",
+      "pubkey": "ZFc1MGNuVnpkR1ZrSUdOdmJXMWxiblE2SUcxcGJtbHphV2R1SUhCMVlteHBZeUJyWlhrNklESXpPVEJCTnpnNFFqVkVPRGxETmpnS1VsZFNiMjVPYVRGcFMyVlJTUzh6Wmtob1UyeGhSMDFhU3l0RVZXRmhSM2R6YTNkSE5UWXlNMUU1UVVoWE1YWm1VSFpyUWtRNFkwb0s=",
       "endpoints": [
         "https://github.com/DevAldx/Obsidia/releases/latest/download/latest.json"
       ]
