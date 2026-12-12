@@ -22,25 +22,42 @@
   let error = $state("");
   let seq = 0;
   const PAGE = 18;
-  const totalPages = $derived(Math.max(1, Math.ceil(total / PAGE)));
+  // Modrinth limita el offset a 10000 resultados.
+  const MAX_OFFSET = 10000;
+  const maxReachable = $derived(Math.min(total, MAX_OFFSET));
+  const totalPages = $derived(Math.max(1, Math.ceil(maxReachable / PAGE)));
 
-  async function search(resetPage = true) {
+  async function search(target?: number) {
     const mine = ++seq;
+    const targetPage = target ?? 1;
     loading = true;
     error = "";
     try {
-      const targetPage = resetPage ? 1 : page;
-      if (resetPage) page = 1;
+      if (target === undefined) {
+        page = 1;
+        total = 0;
+      }
+      const offset = (targetPage - 1) * PAGE;
+      if (offset >= MAX_OFFSET) {
+        if (mine !== seq) return;
+        hits = [];
+        page = Math.max(1, Math.ceil(Math.min(total, MAX_OFFSET) / PAGE));
+        loading = false;
+        return;
+      }
       const res = await api.modrinthSearch({
         query,
         project_type: "modpack",
         loader: "fabric",
-        offset: (targetPage - 1) * PAGE,
+        offset,
         limit: PAGE,
         sort,
       });
       if (mine !== seq) return;
-      // Deduplicar dentro de la misma página por seguridad (claves repetidas rompen la lista).
+
+      // Deduplicar dentro de la misma página (claves repetidas rompen la lista).
+      // Para "página llena" usamos el conteo crudo de la API (no el deduplicado).
+      const rawCount = res.hits.length;
       const seen = new Set<string>();
       const fresh = res.hits.filter((h) => {
         if (seen.has(h.project_id)) return false;
@@ -48,33 +65,48 @@
         return true;
       });
 
-      // Modrinth puede reportar total_hits inconsistente entre páginas.
-      // No dejamos que baje por debajo de lo ya mostrado ni que desincronice
-      // la página actual con los resultados (eso hacía "volver" el botón).
-      const minTotal = (targetPage - 1) * PAGE + fresh.length;
-      let nextTotal = Math.max(res.total_hits, minTotal);
-      if (fresh.length === PAGE && nextTotal <= targetPage * PAGE) {
-        nextTotal = targetPage * PAGE + 1; // hay al menos una página más
-      }
-
-      hits = fresh;
-      total = nextTotal;
-
-      // Solo reajustar página cuando cambia el filtro/búsqueda (reset).
-      if (resetPage) {
-        const maxPage = Math.max(1, Math.ceil(total / PAGE));
-        if (page > maxPage) page = maxPage;
-      } else if (fresh.length === 0 && targetPage > 1) {
-        // Navegación fuera de rango real: volver a la última página válida.
-        const safeTotal = Math.max(res.total_hits, 0);
-        const maxPage = Math.max(1, Math.ceil(safeTotal / PAGE));
-        total = safeTotal;
-        if (maxPage !== page) {
-          page = maxPage;
-          void search(false);
-          return;
+      if (fresh.length === 0) {
+        if (targetPage > 1) {
+          // Pasamos el final real: ajustar al último rango conocido y recargar.
+          const last = Math.min(total > 0 ? total : offset, offset);
+          total = last;
+          const lastPage = Math.max(1, Math.ceil(last / PAGE));
+          if (lastPage !== targetPage) {
+            page = lastPage;
+            seq++; // cancelar este ciclo; recargar
+            loading = false;
+            void search(lastPage);
+            return;
+          }
+          page = lastPage;
+        } else {
+          total = 0;
+          page = 1;
         }
+        hits = [];
+        return;
       }
+
+      // total_hits de Modrinth puede ser inconsistente entre páginas.
+      // Lo mantenemos estable: en búsqueda nueva confiamos en el reportado;
+      // al navegar solo lo dejamos crecer (nunca bajar), para que no "bailen" los botones.
+      const minTotal = offset + rawCount;
+      const reported = Math.min(Math.max(0, res.total_hits ?? 0), MAX_OFFSET);
+      if (rawCount < PAGE) {
+        // Esta página no está llena: el final real es aquí.
+        total = offset + rawCount;
+      } else if (target === undefined) {
+        // Búsqueda/filtro nuevo: tomar el total reportado.
+        total = Math.max(reported, minTotal + 1);
+      } else {
+        // Navegación: no reducir el total conocido (evita que "salten" los botones).
+        const floor = Math.max(total, minTotal + 1);
+        total = reported < floor ? floor : Math.max(floor, Math.min(reported, MAX_OFFSET));
+      }
+
+      total = Math.min(total, MAX_OFFSET);
+      hits = fresh;
+      page = targetPage;
     } catch (e) {
       if (mine !== seq) return;
       error = errorText(e);
@@ -86,14 +118,14 @@
   $effect(() => {
     query;
     sort;
-    const t = setTimeout(() => void search(), 300);
+    const t = setTimeout(() => void search(undefined), 300);
     return () => clearTimeout(t);
   });
 
   function goPage(p: number) {
     if (p < 1 || p > totalPages || p === page || loading) return;
     page = p;
-    void search(false);
+    void search(page);
   }
 
   function prevPage() {
