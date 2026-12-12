@@ -29,22 +29,30 @@
     loading = true;
     error = "";
     try {
+      const targetPage = resetPage ? 1 : page;
       if (resetPage) page = 1;
       const res = await api.modrinthSearch({
         query,
         project_type: "modpack",
         loader: "fabric",
-        offset: (page - 1) * PAGE,
+        offset: (targetPage - 1) * PAGE,
         limit: PAGE,
         sort,
       });
       if (mine !== seq) return;
-      // Entre páginas Modrinth puede repetir un proyecto; una clave repetida
-      // rompe la lista, así que solo se añaden los que no estaban.
-      const seen = new Set(hits.map((h) => h.project_id));
-      const fresh = res.hits.filter((h) => !seen.has(h.project_id) && seen.add(h.project_id));
-      hits = fresh;
+      // Deduplicar dentro de la misma página por seguridad (claves repetidas rompen la lista).
+      const seen = new Set<string>();
+      hits = res.hits.filter((h) => {
+        if (seen.has(h.project_id)) return false;
+        seen.add(h.project_id);
+        return true;
+      });
       total = res.total_hits;
+      // Si el total bajó (p. ej. cambió el filtro) y quedamos fuera de rango, volver a la última válida.
+      const maxPage = Math.max(1, Math.ceil(res.total_hits / PAGE));
+      if (page > maxPage) {
+        page = maxPage;
+      }
     } catch (e) {
       if (mine !== seq) return;
       error = errorText(e);

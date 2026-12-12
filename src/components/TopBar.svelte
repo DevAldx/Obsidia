@@ -138,10 +138,12 @@
     align-items: center;
     gap: 6px;
     height: var(--topbar-h);
+    min-width: 0;
     padding: 0 0 0 14px;
     background: rgb(var(--surface) / 0.86);
     border-bottom: 1px solid var(--border);
     user-select: none;
+    overflow: hidden;
   }
   .brand {
     display: flex;
@@ -275,6 +277,7 @@
   }
   .drag {
     flex: 1;
+    min-width: 24px;
     align-self: stretch;
   }
   .skin-btn {
@@ -330,9 +333,11 @@
     display: flex;
     align-self: stretch;
     margin-left: 10px;
+    flex: 0 0 auto;
   }
   .window-controls button {
     width: 46px;
+    flex: 0 0 46px;
     display: grid;
     place-items: center;
     background: none;

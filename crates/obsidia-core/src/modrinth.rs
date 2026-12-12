@@ -733,7 +733,8 @@ pub async fn preview_version(
     }
     let dl = Downloader::new(&[CDN_HOST])?;
     let bytes = dl.fetch_bytes(&file.url, MAX_MRPACK_BYTES).await?;
-    if bytes.len() as u64 != file.size || !filesystem::sha1_hex(&bytes).eq_ignore_ascii_case(&file.hashes.sha1) {
+    // La fuente de verdad es el SHA-1 (el tamaño del catálogo puede variar).
+    if !filesystem::sha1_hex(&bytes).eq_ignore_ascii_case(&file.hashes.sha1) {
         return Err(CoreError::Integrity("el modpack descargado no coincide con Modrinth".into()));
     }
     preview_bytes(paths, &bytes, icon_url)
