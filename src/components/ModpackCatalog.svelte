@@ -42,16 +42,38 @@
       if (mine !== seq) return;
       // Deduplicar dentro de la misma página por seguridad (claves repetidas rompen la lista).
       const seen = new Set<string>();
-      hits = res.hits.filter((h) => {
+      const fresh = res.hits.filter((h) => {
         if (seen.has(h.project_id)) return false;
         seen.add(h.project_id);
         return true;
       });
-      total = res.total_hits;
-      // Si el total bajó (p. ej. cambió el filtro) y quedamos fuera de rango, volver a la última válida.
-      const maxPage = Math.max(1, Math.ceil(res.total_hits / PAGE));
-      if (page > maxPage) {
-        page = maxPage;
+
+      // Modrinth puede reportar total_hits inconsistente entre páginas.
+      // No dejamos que baje por debajo de lo ya mostrado ni que desincronice
+      // la página actual con los resultados (eso hacía "volver" el botón).
+      const minTotal = (targetPage - 1) * PAGE + fresh.length;
+      let nextTotal = Math.max(res.total_hits, minTotal);
+      if (fresh.length === PAGE && nextTotal <= targetPage * PAGE) {
+        nextTotal = targetPage * PAGE + 1; // hay al menos una página más
+      }
+
+      hits = fresh;
+      total = nextTotal;
+
+      // Solo reajustar página cuando cambia el filtro/búsqueda (reset).
+      if (resetPage) {
+        const maxPage = Math.max(1, Math.ceil(total / PAGE));
+        if (page > maxPage) page = maxPage;
+      } else if (fresh.length === 0 && targetPage > 1) {
+        // Navegación fuera de rango real: volver a la última página válida.
+        const safeTotal = Math.max(res.total_hits, 0);
+        const maxPage = Math.max(1, Math.ceil(safeTotal / PAGE));
+        total = safeTotal;
+        if (maxPage !== page) {
+          page = maxPage;
+          void search(false);
+          return;
+        }
       }
     } catch (e) {
       if (mine !== seq) return;
