@@ -22,29 +22,91 @@
   let error = $state("");
   let seq = 0;
   const PAGE = 18;
-  const totalPages = $derived(Math.max(1, Math.ceil(total / PAGE)));
+  // Modrinth limita el offset a 10000 resultados.
+  const MAX_OFFSET = 10000;
+  const maxReachable = $derived(Math.min(total, MAX_OFFSET));
+  const totalPages = $derived(Math.max(1, Math.ceil(maxReachable / PAGE)));
 
-  async function search(resetPage = true) {
+  async function search(target?: number) {
     const mine = ++seq;
+    const targetPage = target ?? 1;
     loading = true;
     error = "";
     try {
-      if (resetPage) page = 1;
+      if (target === undefined) {
+        page = 1;
+        total = 0;
+      }
+      const offset = (targetPage - 1) * PAGE;
+      if (offset >= MAX_OFFSET) {
+        if (mine !== seq) return;
+        hits = [];
+        page = Math.max(1, Math.ceil(Math.min(total, MAX_OFFSET) / PAGE));
+        loading = false;
+        return;
+      }
       const res = await api.modrinthSearch({
         query,
         project_type: "modpack",
         loader: "fabric",
-        offset: (page - 1) * PAGE,
+        offset,
         limit: PAGE,
         sort,
       });
       if (mine !== seq) return;
-      // Entre páginas Modrinth puede repetir un proyecto; una clave repetida
-      // rompe la lista, así que solo se añaden los que no estaban.
-      const seen = new Set(hits.map((h) => h.project_id));
-      const fresh = res.hits.filter((h) => !seen.has(h.project_id) && seen.add(h.project_id));
+
+      // Deduplicar dentro de la misma página (claves repetidas rompen la lista).
+      // Para "página llena" usamos el conteo crudo de la API (no el deduplicado).
+      const rawCount = res.hits.length;
+      const seen = new Set<string>();
+      const fresh = res.hits.filter((h) => {
+        if (seen.has(h.project_id)) return false;
+        seen.add(h.project_id);
+        return true;
+      });
+
+      if (fresh.length === 0) {
+        if (targetPage > 1) {
+          // Pasamos el final real: ajustar al último rango conocido y recargar.
+          const last = Math.min(total > 0 ? total : offset, offset);
+          total = last;
+          const lastPage = Math.max(1, Math.ceil(last / PAGE));
+          if (lastPage !== targetPage) {
+            page = lastPage;
+            seq++; // cancelar este ciclo; recargar
+            loading = false;
+            void search(lastPage);
+            return;
+          }
+          page = lastPage;
+        } else {
+          total = 0;
+          page = 1;
+        }
+        hits = [];
+        return;
+      }
+
+      // total_hits de Modrinth puede ser inconsistente entre páginas.
+      // Lo mantenemos estable: en búsqueda nueva confiamos en el reportado;
+      // al navegar solo lo dejamos crecer (nunca bajar), para que no "bailen" los botones.
+      const minTotal = offset + rawCount;
+      const reported = Math.min(Math.max(0, res.total_hits ?? 0), MAX_OFFSET);
+      if (rawCount < PAGE) {
+        // Esta página no está llena: el final real es aquí.
+        total = offset + rawCount;
+      } else if (target === undefined) {
+        // Búsqueda/filtro nuevo: tomar el total reportado.
+        total = Math.max(reported, minTotal + 1);
+      } else {
+        // Navegación: no reducir el total conocido (evita que "salten" los botones).
+        const floor = Math.max(total, minTotal + 1);
+        total = reported < floor ? floor : Math.max(floor, Math.min(reported, MAX_OFFSET));
+      }
+
+      total = Math.min(total, MAX_OFFSET);
       hits = fresh;
-      total = res.total_hits;
+      page = targetPage;
     } catch (e) {
       if (mine !== seq) return;
       error = errorText(e);
@@ -56,14 +118,14 @@
   $effect(() => {
     query;
     sort;
-    const t = setTimeout(() => void search(), 300);
+    const t = setTimeout(() => void search(undefined), 300);
     return () => clearTimeout(t);
   });
 
   function goPage(p: number) {
     if (p < 1 || p > totalPages || p === page || loading) return;
     page = p;
-    void search(false);
+    void search(page);
   }
 
   function prevPage() {
@@ -208,7 +270,7 @@
       <nav class="pagination" aria-label="Paginación de modpacks">
         <button class="btn sm" onclick={prevPage} disabled={page <= 1 || loading}><Icon name="chevronLeft" size={14} /> Anterior</button>
         <div class="pages">
-          {#each paginationPages() as p (p)}
+          {#each paginationPages() as p, i (p === '...' ? `ellipsis-${i}` : p)}
             {#if p === '...'}
               <span class="ellipsis">…</span>
             {:else if p === page}

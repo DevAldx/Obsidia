@@ -97,12 +97,14 @@
 <style>
   .account {
     position: relative;
+    min-width: 0;
   }
   .trigger {
     position: relative;
     display: flex;
     align-items: center;
     gap: 8px;
+    min-width: 0;
     height: 36px;
     padding: 0 10px 0 5px;
     border-radius: 10px;
@@ -119,6 +121,7 @@
     color: var(--text);
   }
   .name {
+    min-width: 0;
     max-width: 140px;
     overflow: hidden;
     text-overflow: ellipsis;

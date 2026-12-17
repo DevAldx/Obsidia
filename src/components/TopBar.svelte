@@ -138,15 +138,20 @@
     align-items: center;
     gap: 6px;
     height: var(--topbar-h);
-    padding: 0 0 0 14px;
+    min-width: 0;
+    /* Reserva el espacio de los botones de ventana para que nunca queden
+       recortados cuando el contenido no cabe en un ventana angosta. */
+    padding: 0 148px 0 14px;
     background: rgb(var(--surface) / 0.86);
     border-bottom: 1px solid var(--border);
     user-select: none;
+    overflow: hidden;
   }
   .brand {
     display: flex;
     align-items: center;
     gap: 10px;
+    min-width: 0;
     padding: 6px 8px 6px 4px;
     margin-right: 14px;
     background: none;
@@ -236,12 +241,14 @@
     align-items: center;
     gap: 2px;
     height: 100%;
+    min-width: 0;
   }
   nav button {
     position: relative;
     display: flex;
     align-items: center;
     gap: 8px;
+    min-width: 0;
     height: 100%;
     padding: 0 14px;
     background: none;
@@ -275,12 +282,14 @@
   }
   .drag {
     flex: 1;
+    min-width: 24px;
     align-self: stretch;
   }
   .skin-btn {
     display: flex;
     align-items: center;
     gap: 7px;
+    min-width: 0;
     height: 36px;
     padding: 0 12px;
     margin-right: 6px;
@@ -306,6 +315,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
+    min-width: 0;
     height: 32px;
     padding: 0 12px;
     margin-right: 6px;
@@ -322,17 +332,24 @@
     border-color: rgb(255 255 255 / 0.25);
   }
   .act-text {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .window-controls {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
     display: flex;
-    align-self: stretch;
-    margin-left: 10px;
+    align-items: stretch;
+    flex: 0 0 auto;
+    margin-left: 0;
   }
   .window-controls button {
     width: 46px;
+    flex: 0 0 46px;
     display: grid;
     place-items: center;
     background: none;
@@ -360,8 +377,20 @@
       max-width: 190px;
     }
   }
-  @media (max-width: 860px) {
+  @media (max-width: 1080px) {
     nav button span {
+      display: none;
+    }
+  }
+  @media (max-width: 1000px) {
+    /* El indicador de partida es secundario: mejor ocultarlo que tapar
+       los botones de ventana. */
+    .activity {
+      display: none;
+    }
+  }
+  @media (max-width: 900px) {
+    .skin-btn {
       display: none;
     }
   }

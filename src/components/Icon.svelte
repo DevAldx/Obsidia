@@ -56,6 +56,7 @@
     minus: ["M5 12h14"],
     square: ["M5 5h14v14H5z"],
     chevronDown: ["m6 9 6 6 6-6"],
+    chevronLeft: ["m15 6 6 6-6 6"],
     chevronRight: ["m9 6 6 6-6 6"],
     external: ["M15 3h6v6", "M10 14 21 3", "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"],
     terminal: ["m4 17 6-6-6-6", "M12 19h8"],
