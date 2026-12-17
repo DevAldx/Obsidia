@@ -163,8 +163,9 @@ test("login con certificado de jugador: acepta el bueno y rechaza los falsos", a
   assert.equal((await loginAs(env, { signTicket: "otro" })).status, 401, "firma de otro desafío");
 
   const ch = await (await call(env, "POST", "/api/challenge")).json();
+  const last = ch.ticket.at(-1);
   const forged = await call(env, "POST", "/api/login", {
-    body: JSON.stringify({ uuid: UUID, ticket: ch.ticket.replace(/.$/, "A") }),
+    body: JSON.stringify({ uuid: UUID, ticket: ch.ticket.slice(0, -1) + (last === "A" ? "B" : "A") }),
   });
   assert.equal(forged.status, 401, "ticket manipulado");
 });
@@ -225,6 +226,16 @@ test("rechaza hashes falsos, archivos grandes y URLs ajenas", async () => {
   traversal.mods[0].file_name = "../../evil.jar";
   assert.equal((await call(env, "POST", "/api/packs", { token, body: JSON.stringify(traversal) })).status, 400);
 
+  for (const badName of ["C:evil.jar", "NUL.jar", "evil.jar.", "CON.jar"]) {
+    const evil = manifest("https://cdn.modrinth.com/data/x.jar", "a".repeat(40), 1);
+    evil.mods[0].file_name = badName;
+    assert.equal((await call(env, "POST", "/api/packs", { token, body: JSON.stringify(evil) })).status, 400, badName);
+  }
+
+  const hugeLoader = manifest("https://cdn.modrinth.com/data/x.jar", "a".repeat(40), 1);
+  hugeLoader.loader_version = "x".repeat(64);
+  assert.equal((await call(env, "POST", "/api/packs", { token, body: JSON.stringify(hugeLoader) })).status, 400);
+
   const modrinth = manifest("https://cdn.modrinth.com/data/x/sodium.jar", hash, 3);
   assert.equal((await call(env, "POST", "/api/packs", { token, body: JSON.stringify(modrinth) })).status, 201);
 });
@@ -240,7 +251,7 @@ test("solo el dueño puede borrar un pack", async () => {
   const { token } = await (await loginAs(env)).json();
   const r = await call(env, "POST", "/api/packs", {
     token,
-    body: JSON.stringify(manifest("https://cdn.modrinth.com/a.jar", "a".repeat(40), 1)),
+    body: JSON.stringify(manifest("https://cdn.modrinth.com/data/a.jar", "a".repeat(40), 1)),
   });
   const { code } = await r.json();
   const key = `packs/${code}.json`;

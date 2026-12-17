@@ -17,6 +17,15 @@
     <div class="toast {t.kind}" transition:fly={{ x: 24, duration: ms }}>
       <Icon name={iconFor(t.kind)} size={16} />
       <span>{t.text}</span>
+      {#if t.action}
+        <button
+          class="toast-action"
+          onclick={() => {
+            t.action?.run();
+            toasts.dismiss(t.id);
+          }}
+        >{t.action.label}</button>
+      {/if}
       <button onclick={() => toasts.dismiss(t.id)} aria-label="Descartar"><Icon name="close" size={14} /></button>
     </div>
   {/each}
@@ -54,6 +63,22 @@
   .toast.error { border-left-color: var(--danger); }
   .toast.error > :global(svg) { color: var(--danger); }
   span { flex: 1; }
+  .toast-action {
+    flex: none;
+    align-self: center;
+    padding: 4px 8px;
+    border-radius: 7px;
+    background: rgb(255 255 255 / 0.08);
+    color: var(--accent-hover);
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 650;
+    white-space: nowrap;
+  }
+  .toast-action:hover {
+    background: rgb(255 255 255 / 0.14);
+    color: var(--text);
+  }
   button {
     background: none;
     border: none;

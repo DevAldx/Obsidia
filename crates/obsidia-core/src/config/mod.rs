@@ -274,6 +274,28 @@ impl Settings {
         Ok(())
     }
 
+    /// Ruta libre para conservar un `settings.json` corrupto. En Windows
+    /// `rename` no reemplaza un archivo existente, así que si ya hay un
+    /// `.corrupt` (de un arranque anterior) se busca `settings.json.corrupt.1`,
+    /// `.2`, … en vez de fallar y dejar el launcher sin arrancar.
+    fn corrupt_backup_path(path: &Path) -> PathBuf {
+        let mut base = path.as_os_str().to_os_string();
+        base.push(".corrupt");
+        let candidate = PathBuf::from(&base);
+        if !candidate.exists() {
+            return candidate;
+        }
+        for n in 1..1000 {
+            let mut name = base.clone();
+            name.push(format!(".{n}"));
+            let candidate = PathBuf::from(name);
+            if !candidate.exists() {
+                return candidate;
+            }
+        }
+        candidate
+    }
+
     /// Carga los ajustes. Si el archivo no existe devuelve los valores por defecto.
     /// Si está corrupto lo conserva como `settings.json.corrupt` (sin perder los
     /// datos del usuario) y arranca con los valores por defecto.
@@ -286,8 +308,7 @@ impl Settings {
         match serde_json::from_slice::<Settings>(&bytes) {
             Ok(s) if s.validate().is_ok() => Ok(s),
             _ => {
-                let mut backup = path.as_os_str().to_os_string();
-                backup.push(".corrupt");
+                let backup = Self::corrupt_backup_path(path);
                 fs::rename(path, &backup).map_err(|e| CoreError::io(path, e))?;
                 Ok(Self::default())
             }
@@ -405,6 +426,22 @@ mod tests {
         let s = Settings::load(&path).unwrap_or_default();
         assert_eq!(s, Settings::default());
         assert!(tmp.path().join("settings.json.corrupt").exists());
+    }
+
+    #[test]
+    fn corrupt_file_is_backed_up_even_if_a_backup_already_exists() {
+        let tmp = TempDir::new();
+        let path = tmp.path().join("settings.json");
+        // Simula un arranque anterior que ya dejó un `.corrupt`.
+        fs::write(tmp.path().join("settings.json.corrupt"), b"backup antiguo").unwrap_or_default();
+        fs::write(&path, b"{ no es json").unwrap_or_default();
+        let s = Settings::load(&path).unwrap_or_default();
+        assert_eq!(s, Settings::default());
+        assert_eq!(
+            fs::read(tmp.path().join("settings.json.corrupt")).unwrap_or_default(),
+            b"backup antiguo"
+        );
+        assert!(tmp.path().join("settings.json.corrupt.1").exists());
     }
 
     #[test]

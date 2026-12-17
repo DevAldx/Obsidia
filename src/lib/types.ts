@@ -238,6 +238,8 @@ export interface ImportStateEvent {
   state: ImportState;
   instance_id: string | null;
   message: string | null;
+  /** ID de progreso (token del modpack o código del pack) al ser instalación. */
+  token?: string | null;
 }
 
 export type NewsKind = "news" | "release" | "snapshot";
@@ -326,6 +328,14 @@ export interface SearchResults {
   total_hits: number;
 }
 
+export interface MrFile {
+  sha1: string;
+  url: string;
+  filename: string;
+  primary: boolean;
+  size: number;
+}
+
 export interface MrVersion {
   id: string;
   project_id: string;
@@ -335,6 +345,55 @@ export interface MrVersion {
   game_versions: string[];
   loaders: string[];
   date_published: string;
+  /** Descargas de la versión (si Modrinth las publica). */
+  downloads?: number | null;
+  /** Changelog en texto plano, si el lo deja. */
+  changelog?: string | null;
+  files: MrFile[];
+}
+
+/** Imagen de la galería de un proyecto de Modrinth. */
+export interface ModGalleryImage {
+  url: string;
+  /** Original (a veces PNG), para el lightbox. */
+  raw_url?: string | null;
+  title?: string | null;
+  description?: string | null;
+  featured?: boolean;
+}
+
+export interface ModProjectLicense {
+  id?: string | null;
+  name?: string | null;
+}
+
+export interface ModProject {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  /** Descripción larga en texto plano/markdown de Modrinth. */
+  body?: string | null;
+  icon_url?: string | null;
+  downloads: number;
+  followers?: number | null;
+  updated: string;
+  license?: ModProjectLicense | null;
+  categories: string[];
+  gallery: ModGalleryImage[];
+  source_url?: string | null;
+  issues_url?: string | null;
+  wiki_url?: string | null;
+}
+
+export interface ModUser {
+  username: string;
+  avatar_url?: string | null;
+}
+
+export interface ProjectMember {
+  role: string;
+  user: ModUser;
 }
 
 export interface InstallOutcome {

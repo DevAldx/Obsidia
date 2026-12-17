@@ -184,6 +184,9 @@ pub async fn resume(
         // sea inválido: se conserva para poder reintentar sin volver a entrar.
         Err(e) => return Err(e),
     };
+    // Microsoft rota el refresh token: se guarda antes del resto de la cadena
+    // para no perderlo si Xbox Live, XSTS o Minecraft Services fallan.
+    store.save_refresh_token(&tokens.refresh_token)?;
     let (session, profile) = match flow {
         AuthFlow::Legacy => chain_from_legacy_msa(client, ep, &tokens.access_token).await?,
         AuthFlow::Azure => chain_from_msa(client, ep, &tokens.access_token).await?,
@@ -425,6 +428,40 @@ mod tests {
         assert_eq!(signed_in.account.username, "Notch");
         assert_eq!(signed_in.account.flow, AuthFlow::Legacy);
         assert_eq!(store.refresh_token()?, Some("new-rt".into()));
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn resume_keeps_rotated_refresh_token_when_the_chain_fails() -> Result<()> {
+        let mut routes = HashMap::new();
+        routes.insert(
+            "/legacy_token",
+            r#"{"access_token":"new-at","refresh_token":"new-rt"}"#.to_owned(),
+        );
+        // Sin /xbl, /xsts, /mclogin ni /profile: la cadena posterior falla.
+        let base = fake_auth_server(routes, vec![]).await;
+        let ep = AuthEndpoints::for_tests(&base);
+        let client = reqwest::Client::new();
+        let tmp = TempDir::new();
+        let store = AccountStore::with_store(
+            tmp.path().join("account.json"),
+            Box::new(MemorySecretStore(Mutex::new(None))),
+        );
+        let account = Account {
+            uuid: "069a79f4-44e9-4726-a5be-fca90e38aaf5".into(),
+            username: "Notch".into(),
+            skin_url: None,
+            kind: crate::auth::AccountKind::Microsoft,
+            flow: AuthFlow::Legacy,
+        };
+        store.save("old-rt", &account)?;
+
+        assert!(resume(&client, &ep, "", &store).await.is_err());
+        assert_eq!(
+            store.refresh_token()?,
+            Some("new-rt".into()),
+            "el refresh token rotado no debe perderse"
+        );
         Ok(())
     }
 

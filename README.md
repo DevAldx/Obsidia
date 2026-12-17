@@ -70,12 +70,13 @@ src/                 Frontend Svelte
 
 ## Ejecutar el AppImage
 
-Descarga `Obsidia_0.4.0_amd64.AppImage` desde
+Descarga `Obsidia_<versión>_amd64.AppImage` (por ejemplo,
+`Obsidia_0.6.1_amd64.AppImage`) desde
 <https://github.com/DevAldx/Obsidia/releases>:
 
 ```bash
-chmod +x "Obsidia_0.4.0_amd64.AppImage"
-./"Obsidia_0.4.0_amd64.AppImage"
+chmod +x "Obsidia_<versión>_amd64.AppImage"
+./"Obsidia_<versión>_amd64.AppImage"
 ```
 
 No necesita instalación. Para una entrada en el menú, compila el instalador de
@@ -84,7 +85,7 @@ verifica la firma minisign antes de copiar nada.
 
 El AppImage usa WebKitGTK 4.1 y GTK 3 del sistema si están disponibles; si no,
 usa la copia empaquetada. Para forzarla:
-`OBSIDIA_BUNDLED_WEBKIT=1 ./"Obsidia_0.4.0_amd64.AppImage"`.
+`OBSIDIA_BUNDLED_WEBKIT=1 ./"Obsidia_<versión>_amd64.AppImage"`.
 
 ## Compilar y publicar
 

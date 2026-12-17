@@ -287,11 +287,50 @@ fn library_index(dir: &Path) -> PathBuf {
 }
 
 pub fn list_library(dir: &Path) -> Vec<LibrarySkin> {
-    let Ok(bytes) = std::fs::read(library_index(dir)) else {
+    let path = library_index(dir);
+    let Ok(bytes) = std::fs::read(&path) else {
         return Vec::new();
     };
-    let mut list: Vec<LibrarySkin> = serde_json::from_slice(&bytes).unwrap_or_default();
+    let mut list: Vec<LibrarySkin> = match serde_json::from_slice(&bytes) {
+        Ok(list) => list,
+        Err(_) => {
+            // Un índice corrupto no debe hacer que la siguiente skin guardada
+            // lo sobrescriba y deje huérfanos todos los PNG. Se conserva el
+            // archivo roto y se reconstruye la lista a partir de los PNG.
+            let mut backup = path.as_os_str().to_os_string();
+            backup.push(".corrupt");
+            let backup = PathBuf::from(backup);
+            if !backup.exists() {
+                let _ = std::fs::rename(&path, &backup);
+            }
+            rebuild_library(dir)
+        }
+    };
     list.retain(|s| is_skin_id(&s.id) && dir.join(format!("{}.png", s.id)).is_file());
+    list
+}
+
+/// Reconstruye la biblioteca desde los `*.png` del directorio cuando el índice
+/// no se puede leer. Se pierden los nombres y la variante, pero no las skins.
+fn rebuild_library(dir: &Path) -> Vec<LibrarySkin> {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut list: Vec<LibrarySkin> = entries
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+        .filter_map(|entry| {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let id = name.strip_suffix(".png")?;
+            is_skin_id(id).then(|| LibrarySkin {
+                id: id.to_owned(),
+                name: "Skin".into(),
+                variant: SkinVariant::Classic,
+                added_at: 0,
+            })
+        })
+        .collect();
+    list.sort_by(|a, b| b.added_at.cmp(&a.added_at).then_with(|| a.id.cmp(&b.id)));
     list
 }
 
@@ -422,6 +461,27 @@ mod tests {
         assert!(read_library_skin(&dir, "../../etc/passwd").is_err());
         delete_from_library(&dir, &saved.id).expect("borrar");
         assert!(list_library(&dir).is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn corrupt_library_index_is_rebuilt_from_png_files() {
+        let dir = std::env::temp_dir().join(format!("obsidia-skins-{}", rand::random::<u64>()));
+        std::fs::create_dir_all(&dir).expect("dir");
+        let skin = png(64, 64);
+        let id = filesystem::sha1_hex(&skin);
+        std::fs::write(dir.join(format!("{id}.png")), &skin).expect("png");
+        std::fs::write(library_index(&dir), b"{ no es json").expect("index roto");
+
+        let list = list_library(&dir);
+        assert_eq!(list.len(), 1, "el PNG debe recuperarse");
+        assert_eq!(list[0].id, id);
+        assert!(dir.join("library.json.corrupt").exists());
+
+        // Guardar una skin nueva no debe borrar la recuperada.
+        let other = png(64, 32);
+        save_to_library(&dir, "otra", SkinVariant::Slim, &other, 2).expect("guardar");
+        assert_eq!(list_library(&dir).len(), 2);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

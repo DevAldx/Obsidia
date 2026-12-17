@@ -276,6 +276,10 @@ pub struct MrVersion {
     #[serde(default)]
     pub date_published: String,
     #[serde(default)]
+    pub downloads: Option<u64>,
+    #[serde(default)]
+    pub changelog: Option<String>,
+    #[serde(default)]
     pub dependencies: Vec<MrDependency>,
     pub files: Vec<MrFile>,
 }
@@ -309,6 +313,83 @@ pub async fn project_versions(
         }
     }
     get_json(client, url).await
+}
+
+// ───────────────────────────── Ficha de un proyecto ─────────────────────────────
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct ModGalleryImage {
+    pub url: String,
+    #[serde(default)]
+    pub raw_url: Option<String>,
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default)]
+    pub featured: bool,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct ModProjectLicense {
+    #[serde(default)]
+    pub id: Option<String>,
+    #[serde(default)]
+    pub name: Option<String>,
+}
+
+/// Ficha pública de un proyecto de Modrinth: lo que se muestra en la página de
+/// detalle del modpack (descripción, galería y enlaces).
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct ModProject {
+    pub id: String,
+    pub slug: String,
+    pub title: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub body: Option<String>,
+    #[serde(default)]
+    pub icon_url: Option<String>,
+    pub downloads: u64,
+    #[serde(default)]
+    pub followers: Option<u64>,
+    pub updated: String,
+    #[serde(default)]
+    pub license: Option<ModProjectLicense>,
+    #[serde(default)]
+    pub categories: Vec<String>,
+    #[serde(default)]
+    pub gallery: Vec<ModGalleryImage>,
+    #[serde(default)]
+    pub source_url: Option<String>,
+    #[serde(default)]
+    pub issues_url: Option<String>,
+    #[serde(default)]
+    pub wiki_url: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct ModUser {
+    pub username: String,
+    #[serde(default)]
+    pub avatar_url: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct ProjectMember {
+    pub role: String,
+    pub user: ModUser,
+}
+
+/// Ficha del proyecto `id`. Un 404 llega como error legible.
+pub async fn project(client: &reqwest::Client, id: &str) -> Result<ModProject> {
+    get_json(client, api_url(&format!("/project/{}", validate_id(id)?))?).await
+}
+
+/// El equipo del proyecto: la ficha no incluye el autor, así que se pide aparte.
+pub async fn project_members(client: &reqwest::Client, id: &str) -> Result<Vec<ProjectMember>> {
+    get_json(client, api_url(&format!("/project/{}/members", validate_id(id)?))?).await
 }
 
 async fn version(client: &reqwest::Client, id: &str) -> Result<MrVersion> {
@@ -733,7 +814,8 @@ pub async fn preview_version(
     }
     let dl = Downloader::new(&[CDN_HOST])?;
     let bytes = dl.fetch_bytes(&file.url, MAX_MRPACK_BYTES).await?;
-    if bytes.len() as u64 != file.size || !filesystem::sha1_hex(&bytes).eq_ignore_ascii_case(&file.hashes.sha1) {
+    // La fuente de verdad es el SHA-1 (el tamaño del catálogo puede variar).
+    if !filesystem::sha1_hex(&bytes).eq_ignore_ascii_case(&file.hashes.sha1) {
         return Err(CoreError::Integrity("el modpack descargado no coincide con Modrinth".into()));
     }
     preview_bytes(paths, &bytes, icon_url)
@@ -1017,6 +1099,8 @@ mod tests {
             game_versions: vec![],
             loaders: vec![],
             date_published: String::new(),
+            downloads: None,
+            changelog: None,
             dependencies: vec![],
             files: vec![],
         };

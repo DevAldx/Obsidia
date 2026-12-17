@@ -47,6 +47,15 @@ const CATALOG_MAX_PER_USER = 50;
 const CATALOG_ID_RE = /^[a-z0-9]{10}$/;
 const MC_NAME_RE = /^[A-Za-z0-9_]{1,16}$/;
 const MC_VERSION_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/;
+// Nombres reservados por Windows: no se pueden usar como archivo real.
+const WINDOWS_RESERVED = new Set([
+  "CON",
+  "PRN",
+  "AUX",
+  "NUL",
+  ...Array.from({ length: 9 }, (_, i) => `COM${i + 1}`),
+  ...Array.from({ length: 9 }, (_, i) => `LPT${i + 1}`),
+]);
 
 const enc = new TextEncoder();
 
@@ -337,8 +346,15 @@ async function uploadFile(request, env, sha1) {
 
 function validFileName(name, list) {
   if (typeof name !== "string" || !name || name.length > 255) return false;
+  // `:` permite rutas de unidad en Windows (`C:evil.jar`); los controles y los
+  // nombres reservados tampoco son archivos normales.
+  if (name.includes(":") || /[\u0000-\u001f\u007f]/.test(name)) return false;
   const parts = name.split("/");
   if (parts.some((p) => !p || p === "." || p === ".." || p.includes("\\") || p.includes("\0"))) return false;
+  for (const p of parts) {
+    if (p.endsWith(".") || p.endsWith(" ")) return false;
+    if (WINDOWS_RESERVED.has(p.split(".")[0].toUpperCase())) return false;
+  }
   if (list !== "config_files" && parts.length !== 1) return false;
   const lower = name.toLowerCase();
   if (list === "mods") return lower.endsWith(".jar");
@@ -355,7 +371,10 @@ async function checkFileUrl(env, origin, rawUrl, sha1, size) {
     return false;
   }
   if (u.protocol !== "https:") return false;
-  if (u.hostname === MODRINTH_CDN) return true;
+  if (u.hostname === MODRINTH_CDN) {
+    // Solo el CDN real, sin puerto raro y con la ruta que usa Modrinth.
+    return u.port === "" && u.pathname.startsWith("/data/");
+  }
   if (u.origin !== origin || u.pathname !== `/files/${sha1}` || u.search) return false;
   const obj = await env.BUCKET.head(`files/${sha1}`);
   return obj !== null && (size === undefined || obj.size === size);
@@ -381,6 +400,18 @@ async function createPack(request, env, origin) {
     bad("versión de Minecraft inválida");
   }
   if (!["vanilla", "fabric"].includes(manifest.loader)) bad("loader inválido");
+  if (manifest.loader_version != null) {
+    if (
+      typeof manifest.loader_version !== "string" ||
+      !MC_VERSION_RE.test(manifest.loader_version)
+    ) {
+      bad("versión de loader inválida");
+    }
+  }
+  if (manifest.loader === "fabric" && !manifest.loader_version) bad("falta la versión de Fabric Loader");
+  if (manifest.loader === "vanilla" && manifest.loader_version != null) {
+    bad("una instancia vanilla no debe indicar versión de loader");
+  }
   if (manifest.description != null && (typeof manifest.description !== "string" || manifest.description.length > 300)) {
     bad("descripción inválida");
   }
@@ -515,7 +546,9 @@ async function publishToCatalog(request, env, origin) {
       description: description ?? manifest.description ?? null,
       minecraft_version: manifest.minecraft_version,
       loader: manifest.loader,
-      loader_version: manifest.loader_version ?? null,
+      loader_version: typeof manifest.loader_version === "string" && MC_VERSION_RE.test(manifest.loader_version)
+        ? manifest.loader_version
+        : null,
       code,
       image_url: manifest.background_url ?? null,
       mod_count: Array.isArray(manifest.mods) ? manifest.mods.length : 0,

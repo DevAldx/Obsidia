@@ -68,7 +68,7 @@ fn check_url(url: &str) -> Result<reqwest::Url> {
 /// `CURRENT_VERSION`. No descarga ni aplica nada por sí sola: solo informa.
 pub async fn check_for_update(client: &reqwest::Client, manifest_url: &str) -> Result<UpdateCheck> {
     let url = check_url(manifest_url)?;
-    let resp = client
+    let mut resp = client
         .get(url)
         .timeout(Duration::from_secs(15))
         .send()
@@ -76,12 +76,20 @@ pub async fn check_for_update(client: &reqwest::Client, manifest_url: &str) -> R
         .map_err(|e| CoreError::Network(e.to_string()))?
         .error_for_status()
         .map_err(|e| CoreError::Network(e.to_string()))?;
-    let bytes = resp
-        .bytes()
+    // Se lee por trozos: comprobar el tamaño solo después de `bytes()` dejaría
+    // que un servidor (o una URL equivocada) agotara la memoria del launcher.
+    let mut bytes = Vec::new();
+    while let Some(chunk) = resp
+        .chunk()
         .await
-        .map_err(|e| CoreError::Network(e.to_string()))?;
-    if bytes.len() > MAX_MANIFEST_BYTES {
-        return Err(CoreError::Network("manifiesto de actualización demasiado grande".into()));
+        .map_err(|e| CoreError::Network(e.to_string()))?
+    {
+        if bytes.len() + chunk.len() > MAX_MANIFEST_BYTES {
+            return Err(CoreError::Network(
+                "manifiesto de actualización demasiado grande".into(),
+            ));
+        }
+        bytes.extend_from_slice(&chunk);
     }
     let manifest: UpdateManifest = serde_json::from_slice(&bytes)
         .map_err(|e| CoreError::Network(format!("manifiesto de actualización inválido: {e}")))?;

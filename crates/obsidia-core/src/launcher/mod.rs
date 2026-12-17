@@ -43,7 +43,7 @@ impl LaunchAuth {
     pub fn demo() -> Self {
         Self {
             player_name: "Player".into(),
-            uuid: "00000000-0000-0000-0000-000000000000".into(),
+            uuid: "00000000000000000000000000000000".into(),
             access_token: "0".into(),
             user_type: "legacy".into(),
             demo: true,
@@ -406,6 +406,11 @@ mod tests {
         assert_eq!(value_after(&args, "--gameDir"), Some("/inst/OBS-AAAAAA"));
         assert_eq!(value_after(&args, "--version"), Some("1.21.1"));
         assert_eq!(value_after(&args, "--assetIndex"), Some("17"));
+        assert_eq!(
+            value_after(&args, "--uuid"),
+            Some("00000000000000000000000000000000"),
+            "el UUID de Mojang va sin guiones"
+        );
         assert_eq!(value_after(&args, "--width"), Some("854"));
         assert!(args.contains(&"--demo".to_owned()));
         assert!(args.iter().all(|a| !a.contains("${")), "placeholders sin resolver: {args:?}");

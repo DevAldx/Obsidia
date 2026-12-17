@@ -414,9 +414,11 @@ pub async fn upload(
             .files
             .iter()
             .find(|mf| mf.hashes.sha1.eq_ignore_ascii_case(&f.sha1))?;
-        let host_ok = reqwest::Url::parse(&file.url)
-            .ok()
-            .is_some_and(|u| u.host_str() == Some(MODRINTH_CDN_HOST));
+        let host_ok = reqwest::Url::parse(&file.url).ok().is_some_and(|u| {
+            u.scheme() == "https"
+                && u.host_str() == Some(MODRINTH_CDN_HOST)
+                && u.port().is_none()
+        });
         host_ok.then(|| ManifestFile {
             file_name: f.file_name.clone(),
             url: file.url.clone(),

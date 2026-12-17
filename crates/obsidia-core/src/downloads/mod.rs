@@ -143,11 +143,16 @@ impl Downloader {
         let url = self.check_url(url)?;
         let resp = self
             .client
-            .get(url)
+            .get(url.clone())
             .send()
             .await
-            .and_then(|r| r.error_for_status())
             .map_err(|e| CoreError::Network(e.to_string()))?;
+        let status = resp.status();
+        if !status.is_success() {
+            return Err(CoreError::Network(format!(
+                "{url}: respuesta HTTP {status}"
+            )));
+        }
         let mut out = Vec::new();
         let mut stream = resp.bytes_stream();
         while let Some(chunk) = stream.next().await {
@@ -206,8 +211,17 @@ impl Downloader {
             .get(url)
             .send()
             .await
-            .and_then(|r| r.error_for_status())
             .map_err(|e| CoreError::Network(format!("{}: {e}", task.url)))?;
+        // `error_for_status` no considera error un 3xx. Con la política de
+        // redirecciones, un `stop()` deja la respuesta 3xx intacta y su cuerpo
+        // (normalmente vacío o HTML) acabaría guardado como si fuera el archivo.
+        let status = resp.status();
+        if !status.is_success() {
+            return Err(CoreError::Network(format!(
+                "{}: respuesta HTTP {status} (¿redirección no permitida?)",
+                task.url
+            )));
+        }
 
         let result = async {
             let mut file = tokio::fs::OpenOptions::new()
@@ -223,7 +237,17 @@ impl Downloader {
             while let Some(chunk) = stream.next().await {
                 let chunk = chunk.map_err(|e| CoreError::Network(e.to_string()))?;
                 total += chunk.len() as u64;
-                let limit = task.size.unwrap_or(MAX_UNKNOWN_SIZE_BYTES);
+                // Si hay hash, el hash es la verificación real de integridad; el
+                // tamaño declarado por el catálogo puede ser inexacto en algunos
+                // mods, así que usamos un límite duro amplio y validamos el hash.
+                let has_hash = task.sha1.is_some() || task.sha256.is_some();
+                let limit = if has_hash {
+                    task.size
+                        .unwrap_or(MAX_UNKNOWN_SIZE_BYTES)
+                        .max(MAX_UNKNOWN_SIZE_BYTES)
+                } else {
+                    task.size.unwrap_or(MAX_UNKNOWN_SIZE_BYTES)
+                };
                 if total > limit {
                     return Err(CoreError::Integrity(format!(
                         "{} excede el tamaño máximo permitido",
@@ -239,11 +263,15 @@ impl Downloader {
                 on_bytes(chunk.len() as i64);
             }
             file.flush().await.map_err(|e| CoreError::io(&part, e))?;
-            if task.size.is_some_and(|s| s != total) {
-                return Err(CoreError::Integrity(format!(
-                    "{}: tamaño incorrecto",
-                    task.url
-                )));
+            // Cuando hay hash, el tamaño exacto no es fiable en todos los
+            // catálogos; el hash ya garantiza la integridad.
+            if task.sha1.is_none() && task.sha256.is_none() {
+                if task.size.is_some_and(|s| s != total) {
+                    return Err(CoreError::Integrity(format!(
+                        "{}: tamaño incorrecto",
+                        task.url
+                    )));
+                }
             }
             if let Some(expected) = &task.sha1 {
                 if !hex(&hasher.finalize()).eq_ignore_ascii_case(expected) {
@@ -374,6 +402,49 @@ mod tests {
         ));
         assert!(!task.dest.exists());
         assert_eq!(seen.load(Ordering::Relaxed), 0, "el progreso debe revertirse");
+        Ok(())
+    }
+
+    /// Servidor que responde una redirección a un host fuera de la lista.
+    async fn serve_redirect(location: &str) -> Result<String> {
+        let listener = TcpListener::bind("127.0.0.1:0")
+            .await
+            .map_err(|e| CoreError::Network(e.to_string()))?;
+        let addr = listener
+            .local_addr()
+            .map_err(|e| CoreError::Network(e.to_string()))?;
+        let location = location.to_owned();
+        tokio::spawn(async move {
+            let Ok((mut sock, _)) = listener.accept().await else {
+                return;
+            };
+            let mut buf = [0u8; 1024];
+            let _ = sock.read(&mut buf).await;
+            let head = format!(
+                "HTTP/1.1 302 Found\r\nLocation: {location}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            );
+            let _ = sock.write_all(head.as_bytes()).await;
+        });
+        Ok(format!("http://{addr}/file"))
+    }
+
+    #[tokio::test]
+    async fn rejected_redirect_is_an_error_not_an_empty_file() -> Result<()> {
+        let tmp = TempDir::new();
+        let dl = Downloader::insecure_for_tests()?;
+        let task = Task {
+            url: serve_redirect("http://localhost:9/evil").await?,
+            dest: tmp.path().join("redirect.bin"),
+            sha1: None,
+            sha256: None,
+            size: None,
+        };
+        let cb = |_d: i64| {};
+        assert!(matches!(
+            dl.download(&task, &cb).await,
+            Err(CoreError::Network(_))
+        ));
+        assert!(!task.dest.exists(), "no debe guardarse el cuerpo del 3xx");
         Ok(())
     }
 

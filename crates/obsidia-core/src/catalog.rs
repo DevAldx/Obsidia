@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     downloads::{is_valid, sha1_file, Downloader, Task},
     error::CoreError,
+    filesystem,
     instances::Loader,
     share_code,
     share_upload::{check, exists_on_server, http_client, login, net, normalize_base, upload_file, Identity},
@@ -84,9 +85,19 @@ pub async fn list(base_url: &str) -> Result<Vec<CatalogEntry>> {
         "catálogo de la comunidad",
     )
     .await?;
-    let bytes = resp.bytes().await.map_err(net("catálogo de la comunidad"))?;
-    if bytes.len() > MAX_CATALOG_BYTES {
-        return Err(CoreError::invalid("el catálogo es demasiado grande"));
+    // Se lee por trozos: comprobar el tamaño después de `bytes()` permitiría
+    // que un servidor (o una URL equivocada) agotara la memoria del launcher.
+    let mut bytes = Vec::new();
+    let mut resp = resp;
+    while let Some(chunk) = resp
+        .chunk()
+        .await
+        .map_err(net("catálogo de la comunidad"))?
+    {
+        if bytes.len() + chunk.len() > MAX_CATALOG_BYTES {
+            return Err(CoreError::invalid("el catálogo es demasiado grande"));
+        }
+        bytes.extend_from_slice(&chunk);
     }
     let list: CatalogList =
         serde_json::from_slice(&bytes).map_err(|e| CoreError::invalid(format!("catálogo no válido: {e}")))?;
@@ -244,8 +255,11 @@ pub async fn install_mod(base_url: &str, mods_dir: &Path, file: &CatalogFile) ->
     let name = &file.file_name;
     let ok_name = !name.is_empty()
         && name.len() <= 255
-        && !name.contains(['/', '\\', '\0'])
+        && !name.contains(['/', '\\', '\0', ':'])
+        && name != "."
         && name != ".."
+        && !name.ends_with(['.', ' '])
+        && !filesystem::is_reserved_file_name(name)
         && name.to_ascii_lowercase().ends_with(".jar");
     if !ok_name {
         return Err(CoreError::invalid("nombre de mod no válido"));
@@ -253,7 +267,9 @@ pub async fn install_mod(base_url: &str, mods_dir: &Path, file: &CatalogFile) ->
     if file.sha1.len() != 40 || !file.sha1.bytes().all(|b| b.is_ascii_hexdigit()) || file.size > MAX_MOD_BYTES {
         return Err(CoreError::invalid("entrada del catálogo no válida"));
     }
-    let dest = mods_dir.join(name);
+    // `join_safe` rechaza prefijos de Windows como `C:evil.jar`, que harían que
+    // `mods_dir.join(name)` escribiera fuera de la instancia.
+    let dest = filesystem::join_safe(mods_dir, name)?;
     if is_valid(dest.clone(), Some(file.sha1.clone()), Some(file.size)).await {
         return Err(CoreError::invalid("este mod ya está instalado en la instancia"));
     }
@@ -301,6 +317,9 @@ mod tests {
         let dir = std::env::temp_dir();
         let bad = [
             CatalogFile { file_name: "../x.jar".into(), sha1: "a".repeat(40), size: 1 },
+            CatalogFile { file_name: "C:evil.jar".into(), sha1: "a".repeat(40), size: 1 },
+            CatalogFile { file_name: "NUL.jar".into(), sha1: "a".repeat(40), size: 1 },
+            CatalogFile { file_name: "x.jar.".into(), sha1: "a".repeat(40), size: 1 },
             CatalogFile { file_name: "x.sh".into(), sha1: "a".repeat(40), size: 1 },
             CatalogFile { file_name: "x.jar".into(), sha1: "zz".into(), size: 1 },
         ];

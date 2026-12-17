@@ -26,6 +26,8 @@ import type {
   InstallOutcome,
   MrVersion,
   ModpackPreview,
+  ModProject,
+  ProjectMember,
   CatalogEntry,
   CatalogFile,
 } from "./types";
@@ -122,6 +124,9 @@ export const api = {
   modpackPreviewVersion: (versionId: string, iconUrl: string | null) =>
     call<ModpackPreview>("modpack_preview_version", { versionId, iconUrl }),
   modpackPreviewFile: (dataBase64: string) => call<ModpackPreview>("modpack_preview_file", { dataBase64 }),
+  modrinthProject: (projectId: string) => call<ModProject>("modrinth_project", { projectId }),
+  modrinthProjectMembers: (projectId: string) =>
+    call<ProjectMember[]>("modrinth_project_members", { projectId }),
   modpackInstall: (token: string) => call<void>("modpack_install", { token }),
 
   // Catálogo comunitario

@@ -9,6 +9,7 @@
   import Home from "./pages/Home.svelte";
   import Instances from "./pages/Instances.svelte";
   import Discover from "./pages/Discover.svelte";
+  import ModpackPage from "./pages/ModpackPage.svelte";
   import SettingsPage from "./pages/Settings.svelte";
   import SignInDialog from "./components/SignInDialog.svelte";
   import LocalSignInDialog from "./components/LocalSignInDialog.svelte";
@@ -57,7 +58,7 @@
         </div>
       </div>
     {:else}
-      {#key nav.page}
+      {#key nav.page === "modpack" ? nav.modpackId ?? nav.page : nav.page}
         <div class="page page-{nav.page}" in:fly={{ y: 8, duration: ms }}>
           {#if nav.page === "home"}
             <Home />
@@ -65,6 +66,8 @@
             <Instances />
           {:else if nav.page === "discover"}
             <Discover />
+          {:else if nav.page === "modpack"}
+            <ModpackPage />
           {:else}
             <SettingsPage />
           {/if}

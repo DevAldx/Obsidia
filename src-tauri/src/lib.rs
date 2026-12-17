@@ -21,7 +21,7 @@ use obsidia_core::{
     launcher::{self, LaunchAuth, LaunchInput, Screen},
     background,
     catalog::{self, CatalogEntry, CatalogFile},
-    modrinth::{self, ModpackPreview, MrVersion, SearchQuery, SearchResults},
+    modrinth::{self, ModpackPreview, ModProject, MrVersion, ProjectMember, SearchQuery, SearchResults},
     minecraft::{fabric, install::copy_assets, Installer, Reporter, VersionSummary},
     mods::{self, ModEntry},
     auth::skins::{self, LibrarySkin, SkinProfile, SkinVariant},
@@ -65,6 +65,9 @@ struct AppState {
     news_http: reqwest::Client,
     /// Token de Minecraft Services para skins/capas: (UUID de la cuenta, token, emisión).
     mc_token: Mutex<Option<(String, String, std::time::Instant)>>,
+    /// Solo una instalación a la vez: preparar Minecraft y extraer un modpack en
+    /// paralelo puede pisar archivos o dejar una instancia a medias.
+    install_lock: tokio::sync::Mutex<()>,
 }
 
 impl AppState {
@@ -1103,6 +1106,9 @@ struct ImportStateEvent {
     state: &'static str,
     instance_id: Option<String>,
     message: Option<String>,
+    /// ID de progreso de la instalación (token del modpack o código del pack),
+    /// para que el frontend sepa cuál termina y limpie su indicador.
+    token: Option<String>,
 }
 
 /// Instala en segundo plano (misma mecánica que `play_instance`): el progreso
@@ -1129,6 +1135,26 @@ async fn import_from_code(
     let app2 = app.clone();
     tauri::async_runtime::spawn(async move {
         let state = app2.state::<AppState>();
+        // Una instalación a la vez: dos packs no deben preparar Minecraft a
+        // la vez ni pisarse los archivos.
+        let _install_guard = match state.install_lock.try_lock() {
+            Ok(guard) => guard,
+            Err(_) => {
+                let _ = app2.emit(
+                    "import-state",
+                    ImportStateEvent {
+                        state: "error",
+                        instance_id: None,
+                        message: Some(
+                            "Ya hay otra instalación en curso. Espera a que termine para instalar este pack."
+                                .into(),
+                        ),
+                        token: Some(code.clone()),
+                    },
+                );
+                return;
+            }
+        };
         let progress_id = manifest.code.clone();
         let reporter = {
             let app3 = app2.clone();
@@ -1166,11 +1192,13 @@ async fn import_from_code(
                 state: "success",
                 instance_id: Some(id.to_string()),
                 message: None,
+                token: Some(code.clone()),
             },
             Err(e) => ImportStateEvent {
                 state: "error",
                 instance_id: None,
                 message: Some(e.to_string()),
+                token: Some(code.clone()),
             },
         };
         let _ = app2.emit("import-state", event);
@@ -1341,6 +1369,18 @@ async fn modrinth_installed(state: State<'_, AppState>, instance_id: String) -> 
         .collect())
 }
 
+/// Ficha pública de un proyecto (descripción larga, galería, enlaces...).
+#[tauri::command]
+async fn modrinth_project(project_id: String) -> CmdResult<ModProject> {
+    Ok(modrinth::project(&modrinth::http_client()?, &project_id).await?)
+}
+
+/// Autores del proyecto: la ficha de Modrinth no los incluye.
+#[tauri::command]
+async fn modrinth_project_members(project_id: String) -> CmdResult<Vec<ProjectMember>> {
+    Ok(modrinth::project_members(&modrinth::http_client()?, &project_id).await?)
+}
+
 #[tauri::command]
 async fn modrinth_install_mod(
     state: State<'_, AppState>,
@@ -1401,6 +1441,24 @@ async fn modpack_install(app: AppHandle, state: State<'_, AppState>, token: Stri
     let app2 = app.clone();
     tauri::async_runtime::spawn(async move {
         let state = app2.state::<AppState>();
+        let _install_guard = match state.install_lock.try_lock() {
+            Ok(guard) => guard,
+            Err(_) => {
+                let _ = app2.emit(
+                    "import-state",
+                    ImportStateEvent {
+                        state: "error",
+                        instance_id: None,
+                        message: Some(
+                            "Ya hay otra instalación en curso. Espera a que termine para instalar este modpack."
+                                .into(),
+                        ),
+                        token: Some(token.clone()),
+                    },
+                );
+                return;
+            }
+        };
         let reporter = {
             let app3 = app2.clone();
             let progress_id = token.clone();
@@ -1430,11 +1488,13 @@ async fn modpack_install(app: AppHandle, state: State<'_, AppState>, token: Stri
                 state: "success",
                 instance_id: Some(id.to_string()),
                 message: None,
+                token: Some(token.clone()),
             },
             Err(e) => ImportStateEvent {
                 state: "error",
                 instance_id: None,
                 message: Some(e.to_string()),
+                token: Some(token.clone()),
             },
         };
         let _ = app2.emit("import-state", event);
@@ -2225,6 +2285,7 @@ pub fn run() {
                 news: Mutex::new(None),
                 news_http: news_client()?,
                 mc_token: Mutex::new(None),
+                install_lock: tokio::sync::Mutex::new(()),
             });
             // `bundle.icon` empieza por `icons/icon.png` (512×512), así que este
             // es el icono de Halloween que Tauri incrusta para la ventana. Si el
@@ -2334,6 +2395,8 @@ pub fn run() {
             upload_share_pack,
             modrinth_search,
             modrinth_installed,
+            modrinth_project,
+            modrinth_project_members,
             modrinth_install_mod,
             modpack_versions,
             modpack_preview_version,

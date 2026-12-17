@@ -77,7 +77,7 @@ pub async fn request_device_code(
         device_code: parsed.device_code,
         user_code: parsed.user_code,
         verification_uri: parsed.verification_uri,
-        interval: Duration::from_secs(parsed.interval),
+        interval: Duration::from_secs(parsed.interval.max(1)),
         expires_at: Instant::now() + Duration::from_secs(parsed.expires_in),
     })
 }

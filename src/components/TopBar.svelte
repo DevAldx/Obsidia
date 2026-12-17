@@ -39,6 +39,15 @@
   // Navidad: gorro en el logo y botón para silenciar la música.
   const holiday = $derived(holidayActive(app.settings?.ui));
   const musicOn = $derived(!!app.settings?.ui.holiday_music);
+
+  /** Instalación en segundo plano (modpack o código por importación). */
+  const install = $derived(app.activeInstall);
+  const installProgress = $derived(install ? app.progress[install.token] : undefined);
+  const installPct = $derived(
+    installProgress && installProgress.total > 0
+      ? Math.min(100, Math.round((installProgress.done / installProgress.total) * 100))
+      : null,
+  );
   async function toggleMusic() {
     const on = !musicOn;
     sound.toggle(on);
@@ -70,7 +79,11 @@
 
   <nav aria-label="Secciones">
     {#each items as item (item.id)}
-      <button class:active={nav.page === item.id} onclick={() => nav.go(item.id)} aria-current={nav.page === item.id ? "page" : undefined}>
+      <button
+        class:active={nav.page === item.id || (item.id === "discover" && nav.page === "modpack")}
+        onclick={() => nav.go(item.id)}
+        aria-current={nav.page === item.id || (item.id === "discover" && nav.page === "modpack") ? "page" : undefined}
+      >
         <Icon name={holiday ? item.xmas : item.icon} size={16} />
         <span>{item.label}</span>
       </button>
@@ -79,7 +92,22 @@
 
   <div class="drag" data-tauri-drag-region></div>
 
-  {#if activity}
+  {#if install}
+    <button
+      class="activity install"
+      onclick={() => (install.modpackId ? nav.openModpack(install.modpackId) : nav.go("discover"))}
+      title="Ver la instalación"
+    >
+      <span class="dot" class:busy={true}></span>
+      <span class="act-text">
+        Instalando <strong>{install.name}</strong>{installPct !== null ? ` · ${installPct}%` : ""}
+      </span>
+      <Icon name="download" size={14} />
+    </button>
+    <div class="installbar" style:width={`${installPct ?? 0}%`}></div>
+  {/if}
+
+  {#if activity && !install}
     <button class="activity" onclick={() => nav.openInstance(activity.id, "logs")} title="Ver registros">
       <span class="dot" class:live={activity.state === "running"} class:busy={activity.state !== "running"}></span>
       <span class="act-text">
@@ -331,11 +359,24 @@
     color: var(--text);
     border-color: rgb(255 255 255 / 0.25);
   }
+  .activity.install {
+    position: relative;
+    overflow: hidden;
+  }
   .act-text {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .installbar {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 2px;
+    background: var(--accent);
+    transition: width 0.3s ease;
+    pointer-events: none;
   }
   .window-controls {
     position: absolute;

@@ -219,15 +219,21 @@ pub async fn fetch_manifest(
             "no existe ninguna instancia con el código {code}"
         )));
     }
-    let resp = resp
+    let mut resp = resp
         .error_for_status()
         .map_err(|e| CoreError::Network(e.to_string()))?;
-    let bytes = resp
-        .bytes()
+    // Se lee por trozos: comprobar el tamaño después de `bytes()` permitiría
+    // que un servidor malicioso agotara la memoria del launcher.
+    let mut bytes = Vec::new();
+    while let Some(chunk) = resp
+        .chunk()
         .await
-        .map_err(|e| CoreError::Network(e.to_string()))?;
-    if bytes.len() > MAX_MANIFEST_BYTES {
-        return Err(CoreError::invalid("el manifiesto es demasiado grande"));
+        .map_err(|e| CoreError::Network(e.to_string()))?
+    {
+        if bytes.len() + chunk.len() > MAX_MANIFEST_BYTES {
+            return Err(CoreError::invalid("el manifiesto es demasiado grande"));
+        }
+        bytes.extend_from_slice(&chunk);
     }
     let mut manifest: InstanceManifest = serde_json::from_slice(&bytes)
         .map_err(|e| CoreError::invalid(format!("manifiesto inválido: {e}")))?;

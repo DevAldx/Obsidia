@@ -2,6 +2,8 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { api } from "./api";
 import { accentColors } from "./color";
 import { holidayActive } from "./holiday";
+import { nav } from "./nav.svelte";
+import { toasts } from "./toast.svelte";
 import type {
   Account, AppInfo, AuthStateEvent, GameState, GameStateEvent, ImportStateEvent, Instance,
   InstanceList, InstanceManifest, JavaRuntime, LogEvent, ProgressEvent, Settings,
@@ -29,6 +31,10 @@ class AppState {
   importBusy = $state(false);
   importError = $state<string | null>(null);
   importedId = $state<string | null>(null);
+
+  /** Instalación en curso (modpack o código), para el indicador global. El
+   *  progreso detallado vive en `progress` con el token como clave. */
+  activeInstall = $state<{ token: string; name: string; modpackId: string | null } | null>(null);
 
   // Cuenta local sin Microsoft/Azure.
   localSignInOpen = $state(false);
@@ -195,41 +201,81 @@ class AppState {
   }
 
   private onImportState(ev: ImportStateEvent) {
+    const active = this.activeInstall;
+    // Si no hay instalación activa (por ejemplo, el usuario reinició el
+    // launcher) no hay nada que limpiar ni que asociar al aviso.
+    if (!active) return;
+    if (ev.token == null || ev.token !== active.token) {
+      // Un evento de otra instalación (el backend solo permite una) no debe
+      // apagar el indicador de la que sí está corriendo.
+      if (ev.state === "error") {
+        this.importError = ev.message;
+        toasts.error(new Error(ev.message ?? "Error al instalar"), "No se pudo instalar");
+      }
+      return;
+    }
+    this.activeInstall = null;
     this.importBusy = false;
     if (ev.state === "success") {
       this.importError = null;
       this.importedId = ev.instance_id;
       void this.refreshInstances();
       void this.detectJava(); // puede haberse instalado un JRE nuevo
+      toasts.success(`${active.name} instalado`, {
+        label: "Abrir instancia",
+        run: () => {
+          if (ev.instance_id) nav.openInstance(ev.instance_id);
+          else nav.go("discover");
+        },
+      });
     } else {
       this.importError = ev.message;
+      toasts.error(new Error(ev.message ?? "Error al instalar"), "No se pudo instalar");
     }
   }
 
-  async importFromCode(manifest: InstanceManifest) {
+  /** Inicia un modpack (ya previsualizado) en segundo plano. Devuelve `false`
+   *  si ya hay otra instalación; el trabajo sigue igual que antes, pero la
+   *  UI no se queda bloqueada: hay indicador global y un aviso al terminar. */
+  startModpackInstall(token: string, name: string, modpackId: string | null = null): boolean {
+    if (this.activeInstall) {
+      this.importError = "Ya hay una instalación en curso. Espera a que termine para instalar este pack.";
+      toasts.error(new Error(this.importError));
+      return false;
+    }
+    this.activeInstall = { token, name, modpackId };
     this.importBusy = true;
     this.importError = null;
-    this.importedId = null;
-    try {
-      await api.importFromCode(manifest);
-      // el resultado llega por el evento `import-state`
-    } catch (e) {
+    void api.modpackInstall(token).catch((e) => {
+      this.activeInstall = null;
       this.importBusy = false;
       this.importError = e instanceof Error ? e.message : String(e);
-    }
+      toasts.error(e, "No se pudo iniciar la instalación");
+    });
+    return true;
   }
 
-  /** Instala un modpack ya previsualizado; el resultado llega por `import-state`. */
-  async installModpack(token: string) {
+  /** Igual que `startModpackInstall`, para importar un pack por código. */
+  startImport(manifest: InstanceManifest, name?: string): boolean {
+    if (this.activeInstall) {
+      this.importError = "Ya hay una instalación en curso. Espera a que termine para importar este pack.";
+      toasts.error(new Error(this.importError));
+      return false;
+    }
+    this.activeInstall = {
+      token: manifest.code,
+      name: name ?? manifest.name ?? "Instancia",
+      modpackId: null,
+    };
     this.importBusy = true;
     this.importError = null;
-    this.importedId = null;
-    try {
-      await api.modpackInstall(token);
-    } catch (e) {
+    void api.importFromCode(manifest).catch((e) => {
+      this.activeInstall = null;
       this.importBusy = false;
       this.importError = e instanceof Error ? e.message : String(e);
-    }
+      toasts.error(e, "No se pudo iniciar la importación");
+    });
+    return true;
   }
 
   async detectJava() {

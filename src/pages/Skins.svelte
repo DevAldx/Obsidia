@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { onMount } from "svelte";
   import { app } from "../lib/app.svelte";
   import { api } from "../lib/api";
   import { toasts } from "../lib/toast.svelte";
@@ -41,8 +40,16 @@
     }
   }
 
-  onMount(() => {
-    if (isMicrosoft) void load();
+  // Se recarga al entrar con una cuenta y cada vez que cambia la cuenta:
+  // iniciar sesión desde esta misma página debe mostrar la skin sin recargar.
+  let loadedFor = $state<string | null>(null);
+  $effect(() => {
+    const uuid = isMicrosoft ? app.account?.uuid ?? null : null;
+    if (uuid === loadedFor) return;
+    loadedFor = uuid;
+    profile = null;
+    loadError = "";
+    if (uuid) void load();
   });
 
   async function run(label: string, action: () => Promise<SkinProfile>, ok: string) {

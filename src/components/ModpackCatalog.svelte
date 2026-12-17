@@ -197,7 +197,6 @@
   }
 
   // ───── Instalar ─────
-  let installHit = $state<SearchHit | null>(null);
   let installFile = $state<File | null>(null);
   let importCode = $state<string | null>(null);
   let fileInput = $state<HTMLInputElement | null>(null);
@@ -210,7 +209,6 @@
   }
 
   function closeInstall() {
-    installHit = null;
     installFile = null;
     if (app.importedId) nav.openInstance(app.importedId);
   }
@@ -247,7 +245,7 @@
 
     <div class="grid">
       {#each hits as hit (hit.project_id)}
-        <button class="card-pack" onclick={() => (installHit = hit)}>
+        <button class="card-pack" onclick={() => nav.openModpack(hit.project_id)}>
           <span class="cover" style:background-image={hit.featured_gallery ? `url("${hit.featured_gallery}")` : undefined}>
             {#if hit.icon_url}<img class="pack-icon" src={hit.icon_url} alt="" loading="lazy" />{/if}
           </span>
@@ -255,7 +253,7 @@
             <strong>{hit.title}</strong>
             <span class="by">de {hit.author}</span>
             <span class="desc">{hit.description}</span>
-            <span class="meta"><Icon name="download" size={12} /> {formatCount(hit.downloads)}</span>
+            <span class="meta"><Icon name="download" size={12} /> {formatCount(hit.downloads)}<span class="more">Ver pack <Icon name="chevronRight" size={12} /></span></span>
           </span>
         </button>
       {:else}
@@ -328,8 +326,8 @@
   {/if}
 </section>
 
-{#if installHit || installFile}
-  <InstallModpackModal hit={installHit} file={installFile} onclose={closeInstall} />
+{#if installFile}
+  <InstallModpackModal file={installFile} onclose={closeInstall} />
 {/if}
 {#if importCode}
   <ImportByCodeModal
@@ -476,6 +474,14 @@
     margin-top: 4px;
     font-size: 11.5px;
     color: var(--muted);
+  }
+  .meta .more {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    margin-left: auto;
+    color: var(--accent-hover);
+    font-weight: 600;
   }
   .pagination {
     display: flex;

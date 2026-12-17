@@ -163,6 +163,13 @@ impl AccountStore {
         self.secret.get()
     }
 
+    /// Actualiza solo el refresh token, sin esperar a tener un perfil nuevo.
+    /// Microsoft rota este token en cada renovación: si el siguiente paso
+    /// (Xbox/Minecraft) falla, el token nuevo debe quedar guardado igualmente.
+    pub fn save_refresh_token(&self, refresh_token: &str) -> Result<()> {
+        self.secret.set(refresh_token)
+    }
+
     pub fn save(&self, refresh_token: &str, account: &Account) -> Result<()> {
         self.secret.set(refresh_token)?;
         self.write_cache(account)

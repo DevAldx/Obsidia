@@ -8,13 +8,28 @@
   import Modal from "./Modal.svelte";
   import Icon from "./Icon.svelte";
 
-  /** Un modpack de Modrinth (`hit`) o un `.mrpack` elegido desde el PC (`file`). */
-  let { hit = null, file = null, onclose }: { hit?: SearchHit | null; file?: File | null; onclose: () => void } = $props();
+  /** Un modpack de Modrinth (`hit`) o un `.mrpack` elegido desde el PC (`file`).
+ *  Desde la página de detalle se pueden pasar las versiones ya cargadas y una
+ *  versión inicial concreta. */
+  let {
+    hit = null,
+    file = null,
+    versions: initialVersions = null,
+    versionId: initialVersion = null,
+    onclose,
+  }: {
+    hit?: SearchHit | null;
+    file?: File | null;
+    versions?: MrVersion[] | null;
+    versionId?: string | null;
+    onclose: () => void;
+  } = $props();
 
   let versions = $state<MrVersion[]>([]);
   let versionId = $state("");
   let preview = $state<ModpackPreview | null>(null);
   let loading = $state(true);
+  let previewLoading = $state(false);
   let error = $state("");
   let seq = 0;
 
@@ -23,18 +38,24 @@
     app.importError = null;
     try {
       if (file) {
+        previewLoading = true;
         preview = await api.modpackPreviewFile(await readAsBase64(file));
       } else if (hit) {
-        versions = await api.modpackVersions(hit.project_id);
+        versions = initialVersions ?? (await api.modpackVersions(hit.project_id));
         if (versions.length === 0) throw new Error("Este modpack no tiene versiones para Fabric.");
+        const wanted =
+          initialVersion && versions.some((v) => v.id === initialVersion) ? initialVersion : null;
         const release = versions.find((v) => v.version_type === "release") ?? versions[0];
-        versionId = release?.id ?? "";
-        await loadPreview();
+        versionId = wanted ?? release?.id ?? "";
+        loading = false;
+        void loadPreview();
+        return;
       }
     } catch (e) {
       error = errorText(e);
     } finally {
       loading = false;
+      previewLoading = false;
     }
   });
 
@@ -43,14 +64,14 @@
     const mine = ++seq;
     preview = null;
     error = "";
-    loading = true;
+    previewLoading = true;
     try {
       const p = await api.modpackPreviewVersion(versionId, hit.icon_url);
       if (mine === seq) preview = p;
     } catch (e) {
       if (mine === seq) error = errorText(e);
     } finally {
-      if (mine === seq) loading = false;
+      if (mine === seq) previewLoading = false;
     }
   }
 
@@ -97,8 +118,13 @@
 
     {#if loading && !preview}
       <div class="skeleton" style="height: 96px"></div>
+    {:else if previewLoading && !preview}
+      <div class="loading-preview">
+        <span class="spinner" aria-hidden="true"></span>
+        <span>Cargando información del modpack…</span>
+      </div>
     {:else if preview}
-      <div class="preview">
+      <div class="preview" class:dimmed={previewLoading}>
         {#if preview.summary}<p class="muted">{preview.summary}</p>{/if}
         <div class="tags">
           <span class="tag">Minecraft {preview.minecraft_version}</span>
@@ -120,6 +146,7 @@
           </div>
         {/if}
       </div>
+      {#if previewLoading}<p class="hint">Actualizando versión…</p>{/if}
       {#if app.importBusy}
         <div class="progress"><div class:indeterminate={pct === null} style:width={pct === null ? undefined : `${pct}%`}></div></div>
         <p class="hint">{progress?.phase ?? "Preparando…"}{pct !== null ? ` · ${pct}%` : ""}</p>
@@ -133,7 +160,12 @@
       <button class="btn primary" onclick={onclose}>Listo</button>
     {:else}
       <button class="btn ghost" onclick={onclose} disabled={app.importBusy}>Cancelar</button>
-      <button class="btn primary" onclick={() => preview && app.installModpack(preview.token)} disabled={!preview || app.importBusy || loading}>
+      <button class="btn primary" onclick={() => {
+        if (!preview) return;
+        // La instalación continúa en segundo plano: se cierra el modal y el
+        // progreso pasa al indicador global (barra superior / aviso final).
+        if (app.startModpackInstall(preview.token, title, hit?.project_id ?? null)) onclose();
+      }} disabled={!preview || app.importBusy || loading}>
         {app.importBusy ? "Instalando…" : "Instalar"}
       </button>
     {/if}
@@ -180,9 +212,36 @@
     border-radius: var(--radius);
     background: rgb(0 0 0 / 0.25);
     border: 1px solid var(--border);
+    transition: opacity var(--ease);
+  }
+  .preview.dimmed {
+    opacity: 0.6;
   }
   .preview p {
     margin: 0;
+  }
+  .loading-preview {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 18px 14px;
+    border-radius: var(--radius);
+    background: rgb(0 0 0 / 0.2);
+    border: 1px solid var(--border);
+    color: var(--text-2);
+    font-size: 13px;
+  }
+  .spinner {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 2px solid rgb(255 255 255 / 0.12);
+    border-top-color: var(--accent);
+    animation: spin 0.8s linear infinite;
+    flex: 0 0 auto;
+  }
+  @keyframes spin {
+    to { transform: rotate(360deg); }
   }
   .tags {
     display: flex;

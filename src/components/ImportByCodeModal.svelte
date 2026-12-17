@@ -69,9 +69,11 @@
     return () => clearTimeout(t);
   });
 
-  async function install() {
+  function install() {
     if (!manifest) return;
-    await app.importFromCode(manifest);
+    // Instalación en segundo plano: se cierra el modal y el progreso/global
+    // avisa al terminar (el resultado también llega por `import-state`).
+    if (app.startImport(manifest)) onclose();
   }
 
   const progress = $derived(manifest ? app.progress[manifest.code] : undefined);

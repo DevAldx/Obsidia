@@ -28,6 +28,9 @@
 
   // El fondo y el icono se guardan al elegirlos; colores y efectos, con «Guardar».
   let uiDraft = $state<Settings["ui"]>({ ...(app.settings?.ui ?? DEFAULT_UI) });
+  // Punto de partida para saber qué campos tocó el usuario y no pisar cambios
+  // hechos desde otras partes de la interfaz (p. ej. la música navideña).
+  let baseline = $state<Settings["ui"]>({ ...(app.settings?.ui ?? DEFAULT_UI) });
   let saving = $state(false);
   let error = $state("");
 
@@ -55,7 +58,17 @@
   /** Imagen de alguna instancia para ver cómo queda la opacidad. */
   const instanceSample = $derived(Object.values(app.backgrounds).find((bg) => bg) ?? null);
 
-  const dirty = $derived(JSON.stringify(uiDraft) !== JSON.stringify(app.settings?.ui ?? DEFAULT_UI));
+  const dirty = $derived(JSON.stringify(uiDraft) !== JSON.stringify(baseline));
+
+  // Si los ajustes cambian desde fuera (tema, música navideña…) y el usuario
+  // no tiene cambios pendientes, el borrador se actualiza para no revertirlos.
+  $effect(() => {
+    const current = app.settings?.ui;
+    if (!current || dirty) return;
+    if (JSON.stringify(uiDraft) === JSON.stringify(current)) return;
+    uiDraft = { ...current };
+    baseline = { ...current };
+  });
 
   async function onIconChosen(e: Event) {
     const input = e.currentTarget as HTMLInputElement;
@@ -126,10 +139,19 @@
     }
     saving = true;
     try {
-      const next = $state.snapshot(app.settings) as Settings;
-      next.ui = { ...$state.snapshot(uiDraft), accent };
+      const current = $state.snapshot(app.settings) as Settings;
+      const draft = $state.snapshot(uiDraft) as Settings["ui"];
+      // Solo se envían los campos que el usuario cambió en esta sección; así
+      // no se revierte lo que otra parte de la UI haya podido modificar.
+      const base = baseline as unknown as Record<string, unknown>;
+      const changed = Object.fromEntries(
+        Object.entries(draft).filter(([key, value]) => value !== base[key]),
+      );
+      const merged = { ...current.ui, ...changed, accent } as Settings["ui"];
+      const next = { ...current, ui: merged };
       await app.saveSettings(next);
-      uiDraft.accent = accent;
+      uiDraft = { ...merged };
+      baseline = { ...merged };
       toasts.success("Apariencia guardada");
     } catch (e) {
       error = errorText(e);
